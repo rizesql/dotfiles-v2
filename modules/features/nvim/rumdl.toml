@@ -1,0 +1,9 @@
+# rumdl reads this only when a project has no rumdl config of its own.
+[MD013]
+# The first guide line (lua/options.lua). `rumdl fmt` reflows paragraphs and list items to
+# it; code blocks and tables keep their lines.
+line-length = 90
+reflow = true
+# Long lines there can't be reflowed, so a warning on them is noise.
+code-blocks = false
+tables = false

@@ -1,4 +1,6 @@
 {
+  "startupNoticeShown": "2026-10-18",
+  "askClaudeDeprecationShown": "2026-10-18",
   "provider": {
     "pathToClaudeCodeExecutable": "/run/current-system/sw/bin/claude"
   }

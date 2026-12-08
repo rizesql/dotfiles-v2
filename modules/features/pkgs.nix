@@ -15,6 +15,8 @@
           fzf
           jq
           eza
+
+          poppler-utils
         ]
         ++ lib.optionals config.isDarwin [
           pam-reattach

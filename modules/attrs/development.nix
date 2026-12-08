@@ -9,6 +9,7 @@
       pi
       agents
       claude
+      obsidian
     ];
   };
 }

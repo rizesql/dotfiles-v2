@@ -1,0 +1,85 @@
+{
+  "plugins": {
+    "obsidian-minimal-settings": {
+      "repo": "kepano/obsidian-minimal-settings",
+      "tag": "9.0.0",
+      "assets": {
+        "main.js": "sha256-91TgzmUj5DO/+OeZWoSPfX+sIFOZ+as7ElhDAmH9kMQ=",
+        "manifest.json": "sha256-IDj5wfXKAm68Hz4Va62XxnHSxAGiBxg4RQjvcgcejF8=",
+        "styles.css": "sha256-UAhHYNqSelv1rBudO5YNxS4dCjv2kOVN+PTXb4ISYow="
+      }
+    },
+    "obsidian-hider": {
+      "repo": "kepano/obsidian-hider",
+      "tag": "1.7.1",
+      "assets": {
+        "main.js": "sha256-Gq5rClnlISrwVHvOhsbfHRvfAK8u1f5CfAYSRmhjUr4=",
+        "manifest.json": "sha256-mK9dZUODaK24a+GPiv6oD3eKz+86WUsXm9H1p4Fe01k=",
+        "styles.css": "sha256-/uphDH2ptGyM+93X0Z+Jhe6TRUryxJcNaJwA4S5XcMU="
+      }
+    },
+    "table-editor-obsidian": {
+      "repo": "tgrosinger/advanced-tables-obsidian",
+      "tag": "0.23.2",
+      "assets": {
+        "main.js": "sha256-z13U3b3evvaMyZzZOog+M4lcfxI9BLxdEQbqbjOLp5E=",
+        "manifest.json": "sha256-aYtPd0ReB9iH8zRQ6vUzoo4Jm3tIP2QvqIM2L/vY/+k=",
+        "styles.css": "sha256-I/ow128Rf9PRYkxMLm3e2r+AmSOZawU0iV+CVOpqOfc="
+      }
+    },
+    "obsidian-excalidraw-plugin": {
+      "repo": "zsviczian/obsidian-excalidraw-plugin",
+      "tag": "2.29.2",
+      "assets": {
+        "main.js": "sha256-Sd/FZnp3MNvBJM38KkqOiRiBAGNkk6OdZJO/VpalVUE=",
+        "manifest.json": "sha256-joKCj9kSVhXoo2HQ8VVT5UjKwu56MD5VOHN4pTuSX9k=",
+        "styles.css": "sha256-bHqZFPgzBdCfmVckiJf/LyXPLC1LRrLZq0Lzx+4dKfA="
+      }
+    },
+    "ink": {
+      "repo": "daledesilva/obsidian_ink",
+      "tag": "0.6.2",
+      "assets": {
+        "main.js": "sha256-DKnVw7XksRmIBkTADT46xqdnm9rtCdhaarVMTGpy83I=",
+        "manifest.json": "sha256-p/vBrjLJGXPozHfyjU9ZeIVTC/+GcXdXEHaa3OqsrkU=",
+        "styles.css": "sha256-kT2IlS+IeFKU+N/iiQWWYtLUzf0l9/bNwisYHMxY1Rk="
+      }
+    },
+    "omnisearch": {
+      "repo": "scambier/obsidian-omnisearch",
+      "tag": "1.32.0",
+      "assets": {
+        "main.js": "sha256-JzTWTU5IN3P3kh/QcQBzUZVF9yyJ9yyqnpaz6useleo=",
+        "manifest.json": "sha256-Dkj4envOImw5h4J2D1LAuJKqo5bNWnYvSKIAx+d5Ah8=",
+        "styles.css": "sha256-xqVrGhj/hn8S67s6E5BgoklwQoHhtEkAP/SHlpYhouY="
+      }
+    },
+    "text-extractor": {
+      "repo": "scambier/obsidian-text-extractor",
+      "tag": "0.7.0",
+      "assets": {
+        "main.js": "sha256-HuxrmGtkcXQ0zlrOw+dHC8CKr7ZJrKXw0zx8zHINXu8=",
+        "manifest.json": "sha256-/1cFPgSRsg8MXZvswGAMN400GgDx//pu/LiwAG0hIrM="
+      }
+    },
+    "pdf-plus": {
+      "repo": "RyotaUshio/obsidian-pdf-plus",
+      "tag": "0.40.31",
+      "assets": {
+        "main.js": "sha256-P9OVygFf+BLfikjnXaDsenq1pvWUBtN1RwiYsfcqrJM=",
+        "manifest.json": "sha256-3KUBZbdDFs2yt2ySCEN0mXvnlJ0hazHvzswrgv9KCGw=",
+        "styles.css": "sha256-TZRNbqeqWB/c2DZ8nYqwnzfFqMWU4zZUd5X3ny7eQGY="
+      }
+    }
+  },
+  "themes": {
+    "Minimal": {
+      "repo": "kepano/obsidian-minimal",
+      "tag": "9.1.4",
+      "assets": {
+        "manifest.json": "sha256-Z6T/joSGB2RKMJK7WwFsk026BnKjQRFD4xQ0isbU9+c=",
+        "theme.css": "sha256-tj74oWJSmgapRbUaTaz3MzOx0nNmC+Jsht70VVhJlqg="
+      }
+    }
+  }
+}

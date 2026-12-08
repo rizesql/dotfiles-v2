@@ -1,8 +1,39 @@
 {
   flake.modules.pi =
-    { pkgs, config, ... }:
+    {
+      pkgs,
+      config,
+      lib,
+      ...
+    }:
     let
       repoAgent = "${config.dotfiles.checkout}/modules/features/pi/config/agent";
+
+      # extensions are symlinked into ~/.pi/agent, but node resolves their imports
+      # from the real path, so node_modules has to live in the checkout.
+      # the stamp skips `npm ci` until package-lock.json changes.
+      installAgentDeps = pkgs.writeShellApplication {
+        name = "pi-agent-npm-ci";
+        runtimeInputs = [
+          pkgs.nodejs
+          pkgs.coreutils
+        ];
+        text = ''
+          agent=${lib.escapeShellArg repoAgent}
+          [ -f "$agent/package-lock.json" ] || exit 0
+          stamp="$agent/node_modules/.package-lock.sha256"
+          want=$(sha256sum "$agent/package-lock.json" | cut -d' ' -f1)
+          [ "$(cat "$stamp" 2>/dev/null)" = "$want" ] && exit 0
+          echo "installing pi agent npm dependencies"
+          npm ci --prefix "$agent" --no-audit --no-fund
+          printf '%s\n' "$want" > "$stamp"
+        '';
+      };
+
+      installAgentDepsScript = ''
+        sudo -H -u ${lib.escapeShellArg config.user} ${lib.getExe installAgentDeps} \
+          || echo "warning: npm ci failed in ${repoAgent}; pi extensions with npm imports won't load" >&2
+      '';
     in
     {
       environment.systemPackages = [
@@ -21,11 +52,24 @@
       home.file = {
         ".pi/agent/package.json".source = "${repoAgent}/package.json";
         ".pi/agent/settings.json".source = "${repoAgent}/settings.json";
+        ".pi/agent/claude-bridge.json".source = "${repoAgent}/claude-bridge.json";
         ".pi/agent/APPEND_SYSTEM.md".source = "${repoAgent}/APPEND_SYSTEM.md";
         ".pi/agent/tool-policy.json".source = "${repoAgent}/tool-policy.json";
         ".pi/agent/themes".source = "${repoAgent}/themes";
         ".pi/agent/core".source = "${repoAgent}/core";
         ".pi/agent/extensions".source = "${repoAgent}/extensions";
       };
+
+      system.activationScripts = lib.mkMerge [
+        (lib.mkIf config.isLinux {
+          piAgentDeps = {
+            deps = [ "users" ];
+            text = installAgentDepsScript;
+          };
+        })
+        (lib.mkIf config.isDarwin {
+          postActivation.text = lib.mkAfter installAgentDepsScript;
+        })
+      ];
     };
 }

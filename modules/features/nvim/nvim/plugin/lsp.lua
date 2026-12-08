@@ -18,15 +18,25 @@ require("lazyload").on_vim_enter(function()
   -- Only list a server whose lspconfig `cmd` is a function (cssls, eslint, html, jsonls,
   -- tailwindcss, yamlls) once nix installs its binary: nvim's executable check only
   -- covers table cmds, so a missing one errors on every buffer of that filetype.
+  -- astro and oxlint are the exceptions: their binaries come from the project's
+  -- node_modules, and their filetype (astro) or root_dir (a vite.config.ts with a
+  -- `lint` block, after/lsp/oxlint.lua) only matches projects that have them.
   vim.lsp.enable({
+    "astro",
     "bashls",
+    "css_variables",
+    "cssls",
     "gopls",
     "lua_ls",
     "marksman",
     "nixd",
+    "oxlint",
+    "rumdl",
     "rust_analyzer",
+    "tailwindcss",
     "taplo",
     "texlab",
+    "tinymist",
     "vtsls",
   })
 
@@ -51,19 +61,19 @@ require("lazyload").on_vim_enter(function()
         vim.lsp.linked_editing_range.enable(true, { bufnr = buf })
       end
 
-      -- Nvim 0.12 already maps K, grn, gra, grr, gri, grt, grx, gO and [d/]d.
-      vim.keymap.set(
-        "n",
-        "gd",
-        vim.lsp.buf.definition,
-        { buffer = buf, desc = "Go to definition" }
-      )
-      vim.keymap.set(
-        "n",
-        "gD",
-        vim.lsp.buf.declaration,
-        { buffer = buf, desc = "Go to declaration" }
-      )
+      -- Nvim 0.12 already maps K, grn, gra, grx, gO and [d/]d. Jumps go through a
+      -- picker instead of the quickfix list; with a single result it jumps directly.
+      for lhs, spec in pairs({
+        gd = { "lsp_definitions", "Go to definition" },
+        gD = { "lsp_declarations", "Go to declaration" },
+        grr = { "lsp_references", "References" },
+        gri = { "lsp_implementations", "Go to implementation" },
+        grt = { "lsp_type_definitions", "Go to type definition" },
+      }) do
+        vim.keymap.set("n", lhs, function()
+          Snacks.picker[spec[1]]()
+        end, { buffer = buf, desc = spec[2] })
+      end
     end,
   })
 

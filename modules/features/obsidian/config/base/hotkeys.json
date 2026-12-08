@@ -1,0 +1,11 @@
+{
+  "app:toggle-left-sidebar": [{ "modifiers": ["Ctrl"], "key": "[" }],
+  "app:toggle-right-sidebar": [{ "modifiers": ["Ctrl"], "key": "]" }],
+  "editor:open-search": [{ "modifiers": ["Ctrl"], "key": "F" }],
+  "global-search:open": [{ "modifiers": ["Ctrl", "Mod"], "key": "F" }],
+  "command-palette:open": [{ "modifiers": ["Ctrl"], "key": "K" }],
+  "file-explorer:new-file": [{ "modifiers": ["Ctrl"], "key": "N" }],
+  "editor:delete-paragraph": [{ "modifiers": ["Ctrl"], "key": "Backspace" }],
+  "app:delete-file": [{ "modifiers": ["Mod"], "key": "Backspace" }],
+  "markdown:toggle-preview": [{ "modifiers": ["Mod", "Shift"], "key": "V" }]
+}
