@@ -451,7 +451,11 @@ export default function searchSessionsExtension(pi: ExtensionAPI) {
   });
 
   pi.on("before_agent_start", async (event) => {
-    if (!parseMentions(event.prompt).some((mention) => mention.kind === "session")) {
+    // runs started by an extension message carry no prompt.
+    if (
+      event.messageType !== "user" ||
+      !parseMentions(event.prompt).some((mention) => mention.kind === "session")
+    ) {
       return;
     }
 
@@ -652,9 +656,9 @@ export default function searchSessionsExtension(pi: ExtensionAPI) {
         const shown =
           filtered.length > cfg.maxResults
             ? [
-                ...filtered.slice(0, Math.floor(cfg.maxResults / 2)),
-                ...filtered.slice(-Math.floor(cfg.maxResults / 2)),
-              ]
+              ...filtered.slice(0, Math.floor(cfg.maxResults / 2)),
+              ...filtered.slice(-Math.floor(cfg.maxResults / 2)),
+            ]
             : filtered;
         const truncated =
           filtered.length > cfg.maxResults ? filtered.length - shown.length : 0;
@@ -690,7 +694,7 @@ export default function searchSessionsExtension(pi: ExtensionAPI) {
         return renderLifecycleCall(
           new Text(
             theme.fg("toolTitle", theme.bold("search_sessions ")) +
-              theme.fg("dim", preview),
+            theme.fg("dim", preview),
             0,
             0,
           ),

@@ -17,6 +17,7 @@ in
       development
       shell
       nhLaunchd
+      nixStoreFsevents
     ])
     ++ [
       {
