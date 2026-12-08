@@ -11,6 +11,7 @@
       bat
       yazi
       ghostty
+      rex
     ];
   };
 }

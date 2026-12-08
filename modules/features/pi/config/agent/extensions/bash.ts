@@ -287,12 +287,12 @@ function splitCommandDisplayRows(cmd: string) {
     const text = !command
       ? raw.replace(/\r$/, "")
       : raw
-          .replace(
-            /([ \t]*)\\\r?\n([ \t]*)/g,
-            (_continuation, leading: string, trailing: string) =>
-              leading || trailing ? " " : "",
-          )
-          .trim();
+        .replace(
+          /([ \t]*)\\\r?\n([ \t]*)/g,
+          (_continuation, leading: string, trailing: string) =>
+            leading || trailing ? " " : "",
+        )
+        .trim();
     if (text || !command) {
       rows.push({
         text,
@@ -708,6 +708,27 @@ function createBashSessionEnvironment(ctx: any): NodeJS.ProcessEnv {
   return env;
 }
 
+/**
+ * what codemode scripts get from `tools.bash()` instead of the text the model sees.
+ * a failed command still resolves (pi passes structuredContent through on isError),
+ * so scripts branch on `exit_code` rather than catching. `output` is the same
+ * head/tail preview the model gets; `full_output_path` holds the rest when
+ * `truncated`, for scripts to read and filter themselves.
+ */
+const BASH_OUTPUT_SCHEMA = Type.Object({
+  output: Type.String(),
+  status: Type.String({
+    description: "completed | failed | aborted | timed_out | spawn_error | running",
+  }),
+  exit_code: Type.Union([Type.Integer(), Type.Null()]),
+  signal: Type.Union([Type.String(), Type.Null()]),
+  truncated: Type.Boolean(),
+  full_output_path: Type.Optional(Type.String()),
+  background: Type.Optional(
+    Type.Object({ id: Type.String(), pid: Type.Integer(), log_path: Type.String() }),
+  ),
+});
+
 function hasFailedProcess(details: unknown) {
   if (!details || typeof details !== "object") {
     return false;
@@ -881,6 +902,13 @@ async function runForegroundCommand(
       discardArtifact();
       resolve({
         content: [{ type: "text" as const, text: `command error: ${err.message}` }],
+        structuredContent: {
+          output: `command error: ${err.message}`,
+          status: "spawn_error",
+          exit_code: null,
+          signal: null,
+          truncated: false,
+        },
         details: {
           command: displayCommand,
           cwd,
@@ -926,6 +954,7 @@ async function runForegroundCommand(
       }
 
       const preservedOutputPath = truncated ? fullOutputPath : undefined;
+      const scriptOutput = charPreview.text;
       const artifactNotice = truncated ? `\n\n[full output: ${preservedOutputPath}]` : "";
       const outputText = charPreview.text + artifactNotice;
 
@@ -940,6 +969,14 @@ async function runForegroundCommand(
       ) =>
         resolve({
           content: [{ type: "text" as const, text }],
+          structuredContent: {
+            output: scriptOutput,
+            status,
+            exit_code: code,
+            signal: signalCode,
+            truncated,
+            ...(preservedOutputPath ? { full_output_path: preservedOutputPath } : {}),
+          },
           details: {
             command: displayCommand,
             cwd,
@@ -1081,6 +1118,14 @@ async function runBackgroundCommand(
             timeoutNote,
         },
       ],
+      structuredContent: {
+        output: "",
+        status: "running",
+        exit_code: null,
+        signal: null,
+        truncated: false,
+        background: { id, pid, log_path: logPath },
+      },
       details: {
         command: displayCommand,
         cwd,
@@ -1155,6 +1200,8 @@ export default function bashExtension(pi: ExtensionAPI) {
         ),
       }),
 
+      outputSchema: BASH_OUTPUT_SCHEMA,
+
       renderCall(args: any, theme, context) {
         const Text = getText();
         const cmd = args.cmd || args.command || "...";
@@ -1213,7 +1260,7 @@ export default function bashExtension(pi: ExtensionAPI) {
               return [truncateToWidth(row, width, "…")];
             },
 
-            invalidate() {},
+            invalidate() { },
           })),
           theme,
           context,
@@ -1328,26 +1375,26 @@ export default function bashExtension(pi: ExtensionAPI) {
         const run = () =>
           parsed.background
             ? runBackgroundCommand(
-                command,
-                displayCommand,
-                effectiveCwd,
-                params.timeout,
-                signal,
-                backgroundState,
-                cfg,
-                env,
-              )
+              command,
+              displayCommand,
+              effectiveCwd,
+              params.timeout,
+              signal,
+              backgroundState,
+              cfg,
+              env,
+            )
             : runForegroundCommand(
-                command,
-                displayCommand,
-                effectiveCwd,
-                params.timeout,
-                signal,
-                onUpdate,
-                cfg,
-                env,
-                artifactDirs,
-              );
+              command,
+              displayCommand,
+              effectiveCwd,
+              params.timeout,
+              signal,
+              onUpdate,
+              cfg,
+              env,
+              artifactDirs,
+            );
 
         if (isGitCommand(command)) {
           const gitLockKey = path.join(effectiveCwd, ".git", "__pi_git_lock__");
