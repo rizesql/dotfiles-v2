@@ -1,5 +1,5 @@
 {
-  "defaultProvider": "claude-bridge",
+  "defaultProvider": "claude-code",
   "defaultModel": "claude-opus-5-5",
   "defaultThinkingLevel": "medium",
   "defaultTools": [
@@ -29,6 +29,12 @@
   "showHardwareCursor": true,
   "compaction": {
     "enabled": true
+  },
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
   },
   "deviceId": "11ab1fff-658e-4a9f-aca7-f91b39b07ff1",
   "hideThinkingBlock": false

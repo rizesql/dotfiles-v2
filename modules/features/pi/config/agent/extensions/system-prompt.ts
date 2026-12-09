@@ -86,7 +86,7 @@ List of files (top-level only) in the user's workspace:
 - bottom line up front: open with the answer, recommendation or decision needed, and the consequence that matters. if you don't know, say so first. then the support, not a chronology of what you did.
 - for substantive updates and handoffs, check completeness against situation, background, assessment, recommendation. that's a checklist, not four section labels.
 - structure long replies for skimming: conclusions early, headings as a roadmap, each section on its own subject. a short answer can be one sentence.
-- the separate Writing section (banned words, no em dashes, no bold-label lists) apply on top of this.
+- the separate Writing section (banned words, no em dashes, no bold-label lists) applies on top of this.
 
 adapted from bdsqqq/dots modules/agents/global-agents.md (voice, communication).
 
