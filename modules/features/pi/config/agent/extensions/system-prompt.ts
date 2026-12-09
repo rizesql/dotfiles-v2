@@ -50,7 +50,9 @@ function resolvePrompt(promptString: string, promptFile: string) {
   }
 }
 
-const DEFAULT_SYSTEM_PROMPT_BODY = String.raw`You are {identity}.
+// plain template, not String.raw: the body escapes inline-code backticks as \`, and
+// String.raw would pass the backslash through to the model.
+const DEFAULT_SYSTEM_PROMPT_BODY = `You are {identity}.
 
 # Environment
 
@@ -135,7 +137,7 @@ falsify first: ask "what would prove me wrong?" then try that.
 ## context & session recall
 
 context retrieval is signal-driven, not a ritual. search before work when the task depends on context outside the immediate prompt:
-- the user refers to prior sessions, past conversations, or earlier attempts: use \`search_sessions\` and \`read_session\`.
+- the user refers to prior sessions, past conversations, or earlier attempts: call \`tools.search_sessions\` and \`tools.read_session\` from a \`codemode\` script.
 - the user refers to project conventions, decisions, or gotchas: check \`AGENTS.md\`, \`README.md\`, or relevant documentation in the repository.
 - investigating why code was written or when a bug was introduced: inspect \`git log -p\` and \`git blame\`.
 

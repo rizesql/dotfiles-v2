@@ -34,11 +34,26 @@ export function getMarkdown(): new (...args: any[]) => any {
   return tui().Markdown;
 }
 
-/** lazy ANSI-aware single-line truncation */
+/** SGR 0 minus the background: intensity, italic, underline, blink, inverse, hidden, strike, fg. */
+const RESET_EXCEPT_BG = "\x1b[22;23;24;25;27;28;29;39m";
+
+/**
+ * swap full resets for resets that leave the background alone.
+ *
+ * pi paints tool rows by opening a bg once at line start (`toolSuccessBg` etc.).
+ * pi-tui's truncateToWidth closes a cut line with `\x1b[0m` before and after the
+ * ellipsis, so the `…` and anything after it drew on the terminal bg.
+ */
+export function keepRowBackground(line: string) {
+  return line.replaceAll("\x1b[0m", RESET_EXCEPT_BG);
+}
+
+/** lazy ANSI-aware single-line truncation that keeps the row background (see keepRowBackground) */
 export function getTruncateToWidth(): (
   text: string,
   maxWidth: number,
   ellipsis?: string,
 ) => string {
-  return tui().truncateToWidth;
+  return (text, maxWidth, ellipsis) =>
+    keepRowBackground(tui().truncateToWidth(text, maxWidth, ellipsis));
 }

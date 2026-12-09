@@ -158,6 +158,9 @@ export default function skillExtension(pi: ExtensionAPI) {
     withPromptPatch({
       name: "skill",
       label: "Load Skill",
+      // the skills hint asks the model to load a skill before starting work; behind a
+      // script that step gets skipped.
+      exposure: "direct",
       description:
         "Load a specialized skill that provides domain-specific instructions and workflows.\n\n" +
         "When you recognize that a task matches one of the available skills, use this tool " +

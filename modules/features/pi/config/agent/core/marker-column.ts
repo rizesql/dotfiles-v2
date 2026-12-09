@@ -1,9 +1,14 @@
 import {
-  truncateToWidth,
+  truncateToWidth as tuiTruncateToWidth,
   visibleWidth,
   type Component,
   type TuiMouseEvent,
 } from "@earendil-works/pi-tui";
+import { keepRowBackground } from "#core/tui.ts";
+
+/** cut rows must keep the host row bg; pi-tui's version ends them with SGR 0. */
+const truncateToWidth = (text: string, maxWidth: number, ellipsis: string) =>
+  keepRowBackground(tuiTruncateToWidth(text, maxWidth, ellipsis));
 
 export interface MarkerColumnOptions {
   continuationMarker?: string;

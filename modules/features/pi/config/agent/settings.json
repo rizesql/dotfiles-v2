@@ -12,6 +12,9 @@
   "codemode": {
     "mode": "on"
   },
+  "extensions": [
+    "-builtin:codemode"
+  ],
   "packages": [
     "npm:pi-antigravity@0.9.0",
     "npm:@ff-labs/pi-fff@0.11.0",

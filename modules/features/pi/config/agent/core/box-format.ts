@@ -28,8 +28,14 @@ import { windowItems, type Excerpt } from "#core/show.ts";
 import { boxBottom, boxTop } from "#core/box-chrome.ts";
 import { MarkerColumn } from "./marker-column";
 
+/**
+ * DIM closes with SGR 22 (normal intensity), not SGR 0. the host wraps tool rows in
+ * a background (`toolSuccessBg` etc.) applied once at line start; a full reset
+ * mid-line drops that background for everything after the chrome, so the output
+ * text and padding render on the terminal bg.
+ */
 const DIM = "\x1b[2m";
-const RST = "\x1b[0m";
+const RST = "\x1b[22m";
 
 /**
  * ANSI-aware visible width + truncation.
@@ -270,12 +276,12 @@ export function formatBoxesWindowed(
       const windowed =
         excerpts.length > 0
           ? windowItems(expanded, excerpts, (count): VisualBoxLine => ({
-              text: `· ··· ${count} more lines`,
-              gutter: "",
-              highlight: false,
-              isElision: true,
-              isGap: false,
-            }))
+            text: `· ··· ${count} more lines`,
+            gutter: "",
+            highlight: false,
+            isElision: true,
+            isGap: false,
+          }))
           : { items: expanded, skippedRanges: [] as Array<[number, number]> };
 
       // render each visual line with chrome
@@ -531,6 +537,6 @@ export function renderCallLine(label: string, context: string, theme: any) {
 
   return {
     render: (_width: number) => [line],
-    invalidate: () => {},
+    invalidate: () => { },
   };
 }
