@@ -1,7 +1,8 @@
 -- pi in a floating pane on the right edge, full height, replacing nvim's
 -- lua/pi_sidebar.lua. Every pi session is its own floating pane, and a window
--- shows one at a time. Hiding a pi pane minimizes it, so it keeps running and
--- comes back as it was, the way lazygit.lua does.
+-- shows one at a time. Hiding a pi pane detaches it: it keeps running, but
+-- unlike a minimized float it leaves no capsule over the content. It comes
+-- back at the default size.
 local SHELL = "com.superlogical.terminal.shell"
 local TERMINAL = "com.superlogical.terminal"
 -- pi panes are told apart from other panes by this label prefix.
@@ -147,7 +148,7 @@ local function source_for(ctx, w)
 end
 
 local function hide(p)
-	check(rex.session.set_layer_state({ layer_id = p.layer_id, state = "minimized" }))
+	check(rex.session.detach_block({ block_id = p.block_id }))
 end
 
 -- show `p` in place of whatever pi pane `w` shows.
@@ -162,6 +163,7 @@ local function show(w, p)
 		check(rex.session.float_block({ block_id = p.block_id, bounds = BOUNDS }))
 		check(rex.session.focus_block({ block_id = p.block_id }))
 	else
+		-- a pi float minimized before hiding switched to detaching.
 		check(rex.session.set_layer_state({ layer_id = p.layer_id, state = "normal", focus = true }))
 	end
 	last_shown = p.block_id

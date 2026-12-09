@@ -459,11 +459,16 @@ export default function searchSessionsExtension(pi: ExtensionAPI) {
       return;
     }
 
-    return {
-      systemPrompt:
-        event.systemPrompt +
-        "\n\nWhen the user includes `@session/<id-or-prefix>`, treat it as a pointer to a prior Pi session. Resolve it with the `read_session` tool before relying on its contents.",
-    };
+    const hint =
+      "When the user includes `@session/<id-or-prefix>`, treat it as a pointer to a prior Pi session. Resolve it with the `read_session` tool before relying on its contents.";
+
+    // a section, not { systemPrompt }: pi-claude-bridge drops the latter (see
+    // system-prompt.ts). a forced prompt hides sections, so append to it instead.
+    if (event.systemPromptOptions.forceSystemPrompt !== undefined) {
+      return { systemPrompt: event.systemPrompt + "\n\n" + hint };
+    }
+
+    event.systemPromptOptions.sections.session_mentions = hint;
   });
 
   const sessionsDirs = resolveSessionsDirs(cfg);

@@ -24,4 +24,5 @@ prose, load the unslop skill.
 - No openers or closers: no "Great question", "I hope this helps", "Let me know if".
 - Hedge once, where the uncertainty is. Don't stack "could potentially".
 - Bold only what the reader must not miss. No bold-label-colon lists that restate the
-  line. Sentence-case headings, no emoji.
+  line. No emoji. Headings follow the voice section: lowercase in replies, the file's
+  existing style in files.

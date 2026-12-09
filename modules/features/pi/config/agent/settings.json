@@ -15,7 +15,8 @@
   "packages": [
     "npm:pi-antigravity@0.9.0",
     "npm:@ff-labs/pi-fff@0.11.0",
-    "npm:pi-claude-bridge@0.9.3"
+    "npm:pi-claude-bridge@0.9.3",
+    "git:github.com/bdsqqq/pi-claude-code@5e92d901eb866c4a4cd6bc074eecbf1244e27637"
   ],
   "lastChangelogVersion": "1.7.0",
   "theme": "palette",

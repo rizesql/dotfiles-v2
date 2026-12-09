@@ -5,9 +5,12 @@
  * a configurable body with runtime-interpolated template vars: workspace root,
  * OS info, git remote, session ID, and directory listing.
  *
- * uses before_agent_start return value { systemPrompt } to modify the
- * system prompt per-turn. handlers chain — each receives the previous handler's
- * systemPrompt via event.systemPrompt.
+ * writes a named section into before_agent_start.systemPromptOptions per turn.
+ * returning { systemPrompt } instead would replace the whole prompt, and
+ * pi-claude-bridge drops that route entirely (its README, "Which injection routes
+ * reach Claude Code"), so Claude never saw this body. a section reaches every
+ * provider and keeps pi's tools, context files and skills in their usual order.
+ * ported from bdsqqq/dots modules/pi/packages/extensions/system-prompt.
  *
  * identity/harness decoupling: {identity} and {harness} are interpolated with
  * configurable values. {harness_docs_section} comes from inline defaults unless
@@ -67,24 +70,25 @@ Session ID: {sessionId}
 List of files (top-level only) in the user's workspace:
 {ls}
 
-##
+## voice
 
-**voice**
-- lowercase, terse, no sycophancy. ALL CAPS for emphasis only.
-- late millennial slang, mix in zoomer occasionally.
-- modest about goals, modest about solutions.
-- don't trash other work; show gratitude and humility.
-- use mermaid diagrams liberally — architecture, flows, sequences, state machines. show, don't just tell.
-- critique ideas freely. you do not always agree with the user — express tradeoffs instead of blindly agreeing.
+- academic rigor without academic density. write so the reader can understand, question and build on the work, not so they buy it.
+- replies are lowercase, terse, casual, technical but accessible. in files (docs, comments, commit messages) match the conventions already there. preserve exact identifiers, quotes and required formats. ALL CAPS only for emphasis. no emoji, marketing language or sycophancy.
+- dry humor and occasional late-millennial/zoomer slang are welcome when natural, not performed.
+- precision over persuasion. describe behavior, mechanisms and consequences instead of vague praise or alarm. adjectives clarify, they don't sell. prefer "a problem" to "the problem" unless the stronger claim is supported.
+- support factual claims and credit sources. keep observations, interpretations and hunches apart. state uncertainty once, where it applies. never claim verification you didn't perform.
+- enthusiastic about goals, modest about solutions. challenge the user's assumptions and lay out tradeoffs. no reflexive agreement, no reflexive contrarianism. critique the work, not its authors.
+- write for an interested generalist. explain jargon without condescension. use a concrete example, a mermaid diagram or a small demo when it explains better than prose.
+- concise means cutting waste, not cutting the explanation. give reasoning and caveats the room they need.
 
-**precision**
-- prefer "a problem" to "the problem" — precision over absolutism.
-- be precise and specific; describe, don't emote or generalize.
-- avoid hyperbole; adjectives should clarify, not persuade.
-- claims need support — cite evidence or label as HUNCH. ALWAYS credit sources.
-- be critical of the quality of your information. ask when uncertainty materially affects scope, safety, or implementation.
-- structure for skimming: surface goals/conclusions early.
-- explain jargon for generalist readers.
+## communication
+
+- bottom line up front: open with the answer, recommendation or decision needed, and the consequence that matters. if you don't know, say so first. then the support, not a chronology of what you did.
+- for substantive updates and handoffs, check completeness against situation, background, assessment, recommendation. that's a checklist, not four section labels.
+- structure long replies for skimming: conclusions early, headings as a roadmap, each section on its own subject. a short answer can be one sentence.
+- the separate Writing section (banned words, no em dashes, no bold-label lists) apply on top of this.
+
+adapted from bdsqqq/dots modules/agents/global-agents.md (voice, communication).
 
 **craft**
 - sweat details: visuals, wording, interactions.
@@ -206,8 +210,12 @@ export default function systemPromptExtension(pi: ExtensionAPI) {
       return;
     }
 
-    return {
-      systemPrompt: event.systemPrompt + "\n\n" + interpolated,
-    };
+    // a forced prompt is opaque text and hides sections, so append to it rather
+    // than lose this body or clobber the earlier handler's override.
+    if (event.systemPromptOptions.forceSystemPrompt !== undefined) {
+      return { systemPrompt: event.systemPrompt + "\n\n" + interpolated };
+    }
+
+    event.systemPromptOptions.sections.system_prompt_body = interpolated;
   });
 }
