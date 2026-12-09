@@ -35,5 +35,13 @@ rex.bind(P .. "b", "pane.copy_mode.enter")
 
 rex.bind(P .. "g", "lazygit_toggle")
 
+-- pi keeps the keys nvim's pi_sidebar used, so they work the same in any pane.
+-- Rex takes them before the program does: <C-]> no longer reaches nvim, and
+-- alt+s no longer reaches fish's prepend-sudo.
+rex.bind("ctrl+]", "pi_toggle")
+rex.bind("alt+n", "pi_new")
+rex.bind("alt+s", "pi_sessions")
+rex.bind(P .. "p", "pi_toggle")
+
 rex.bind(P .. "shift+/", "client.palette.toggle")
 rex.bind(P .. "shift+r", "client.config.reload")

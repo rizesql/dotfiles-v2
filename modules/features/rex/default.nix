@@ -7,6 +7,18 @@
     {
       homebrew.casks = lib.optionals config.isDarwin [ "rex-app" ];
 
+      # app settings live in the defaults domain, not init.lua. key names come
+      # from `strings` on the app binary, so a Rex update can rename them; Rex
+      # reads them at launch.
+      system.defaults.CustomUserPreferences."com.superlogical.rex" = lib.optionalAttrs config.isDarwin {
+        # without this Rex draws colors 16-255 from xterm's palette and ignores
+        # the theme's, unlike Ghostty with palette-generate. the theme itself
+        # also needs "Automatically regenerate palette" on, which is stored
+        # inside the Workspace.customThemes blob the app rewrites, so it's set
+        # in the theme editor rather than here.
+        "Workspace.darkUsesExtendedThemePalette" = true;
+      };
+
       xdg.configFile = {
         "rex/init.lua".source = "${repoConfig}/init.lua";
         "rex/rizesql".source = "${repoConfig}/rizesql";

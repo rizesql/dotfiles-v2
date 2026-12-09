@@ -34,6 +34,16 @@
         sudo -H -u ${lib.escapeShellArg config.user} ${lib.getExe installAgentDeps} \
           || echo "warning: npm ci failed in ${repoAgent}; pi extensions with npm imports won't load" >&2
       '';
+
+      # the session list `pi --resume` shows, for Rex's pi picker. runs from the
+      # checkout so node resolves pi from its node_modules.
+      piSessions = pkgs.writeShellApplication {
+        name = "pi-sessions";
+        runtimeInputs = [ pkgs.nodejs ];
+        text = ''
+          exec node ${lib.escapeShellArg "${repoAgent}/scripts/list-sessions.mjs"} "$@"
+        '';
+      };
     in
     {
       environment.systemPackages = [
@@ -46,6 +56,17 @@
             export PI_CODING_AGENT_DIR="$HOME/.pi/agent"
             exec npx -y pi-acp@latest "$@"
           '';
+        })
+        piSessions
+        # Rex's pi session picker; runs in a float, see scripts/pick-session.sh.
+        (pkgs.writeShellApplication {
+          name = "pi-pick";
+          runtimeInputs = [
+            piSessions
+            pkgs.fzf
+            pkgs.coreutils
+          ];
+          text = builtins.readFile ./config/agent/scripts/pick-session.sh;
         })
       ];
 

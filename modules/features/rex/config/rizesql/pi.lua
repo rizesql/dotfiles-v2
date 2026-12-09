@@ -1,0 +1,302 @@
+-- pi in a floating pane on the right edge, full height, replacing nvim's
+-- lua/pi_sidebar.lua. Every pi session is its own floating pane, and a window
+-- shows one at a time. Hiding a pi pane minimizes it, so it keeps running and
+-- comes back as it was, the way lazygit.lua does.
+local SHELL = "com.superlogical.terminal.shell"
+local TERMINAL = "com.superlogical.terminal"
+-- pi panes are told apart from other panes by this label prefix.
+local PREFIX = "pi · "
+-- the share of the window's width a new pi pane takes. Resizing a pane by
+-- hand keeps its size until it closes.
+local WIDTH = 0.4
+local BOUNDS = { 1 - WIDTH, 0, WIDTH, 1 }
+-- the session picker, an fzf over `pi --resume`'s list. modules/features/pi/
+-- default.nix installs it; Rex.app's PATH lacks the system profile, so it's
+-- called by full path. It reports the choice back through pi_open.
+local PICK = "/run/current-system/sw/bin/pi-pick"
+local PICK_BOUNDS = { 0.15, 0.2, 0.7, 0.6 }
+
+-- the last pi pane shown, so toggling brings back the one you hid rather than
+-- whichever comes first in the view.
+local last_shown
+-- block id -> the pi session id the pane was started with. Lost on a config
+-- reload; session_of falls back to what pi reports to Rex.
+local started_with = {}
+
+math.randomseed(os.time() + math.floor(os.clock() * 1e6))
+
+-- a v4 uuid: pi accepts any id, and a uuid matches Rex's built-in
+-- `pi --session <uuid>` resume rule.
+local function uuid()
+	return (
+		("xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"):gsub("[xy]", function(c)
+			local v = c == "x" and math.random(0, 15) or math.random(8, 11)
+			return ("%x"):format(v)
+		end)
+	)
+end
+
+-- cut `s` to at most `n` bytes without splitting a UTF-8 character.
+local function cut(s, n)
+	if #s <= n then
+		return s
+	end
+	s = s:sub(1, n)
+	return (s:gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "")) .. "…"
+end
+
+local function is_pi(block)
+	return type(block.label) == "string" and block.label:sub(1, #PREFIX) == PREFIX
+end
+
+local function check(_, err)
+	if err ~= nil then
+		error(err, 0)
+	end
+end
+
+-- the session a pi pane holds now. pi reports it to Rex for resume once the
+-- session has a message, and that follows /new and /resume inside pi, so it
+-- wins over the id the pane was started with.
+local function session_of(block_id)
+	local res = rex.block.call(TERMINAL, "program_resume_records", { block_id = block_id })
+	for _, record in ipairs((res and res.records) or {}) do
+		local cmd = record.command or {}
+		if record.program == "pi" and cmd[#cmd - 1] == "--session" then
+			return cmd[#cmd]
+		end
+	end
+	return started_with[block_id]
+end
+
+local function cwd_of(block_id)
+	local proc = rex.block.call(TERMINAL, "process", { block_id = block_id })
+	local fg = proc and proc.foreground
+	return fg and fg.cwd or nil
+end
+
+-- what the window holding `block_id` has: its tiled panes, and its pi panes
+-- as { block_id, layer_id, label, hidden }.
+local function scan(block_id)
+	local view = rex.session.view({})
+	for _, window in ipairs((view and view.windows) or {}) do
+		local tiled, pis, found = {}, {}, false
+		for _, layer in ipairs(window.layers or {}) do
+			for _, block in ipairs(layer.blocks or {}) do
+				found = found or block.block_id == block_id
+				if layer.kind == "tiled" then
+					tiled[#tiled + 1] = block
+				elseif is_pi(block) then
+					pis[#pis + 1] = {
+						block_id = block.block_id,
+						layer_id = layer.layer_id,
+						label = block.label,
+						hidden = layer.state == "minimized",
+					}
+				end
+			end
+		end
+		if found then
+			return { window_id = window.window_id, tiled = tiled, pis = pis }
+		end
+	end
+	return { tiled = {}, pis = {} }
+end
+
+-- pi panes hidden by the split version of this file: detached, not floating.
+local function detached_pis()
+	local res = rex.session.list_blocks({})
+	local out = {}
+	for _, block in ipairs((res and res.blocks) or {}) do
+		if is_pi(block) and block.placement == "detached" then
+			out[#out + 1] = { block_id = block.block_id, label = block.label, detached = true, hidden = true }
+		end
+	end
+	return out
+end
+
+-- every pi pane: this window's floats, then panes the split version detached.
+local function all_pis(w)
+	local out = {}
+	for _, p in ipairs(w.pis) do
+		out[#out + 1] = p
+	end
+	for _, p in ipairs(detached_pis()) do
+		out[#out + 1] = p
+	end
+	return out
+end
+
+local function shown_of(w)
+	for _, p in ipairs(w.pis) do
+		if not p.hidden then
+			return p
+		end
+	end
+	return nil
+end
+
+-- the pane whose cwd a new pi starts in: the one you're in, unless that's pi.
+local function source_for(ctx, w)
+	for _, block in ipairs(w.tiled) do
+		if block.block_id == ctx.block_id then
+			return block.block_id
+		end
+	end
+	return w.tiled[1] and w.tiled[1].block_id or ctx.block_id
+end
+
+local function hide(p)
+	check(rex.session.set_layer_state({ layer_id = p.layer_id, state = "minimized" }))
+end
+
+-- show `p` in place of whatever pi pane `w` shows.
+local function show(w, p)
+	local current = shown_of(w)
+	if current ~= nil and current.block_id ~= p.block_id then
+		hide(current)
+	end
+	if p.detached then
+		-- a detached block has to be placed before it can float.
+		check(rex.session.move_block({ block_id = p.block_id, anchor_block_id = w.tiled[1].block_id }))
+		check(rex.session.float_block({ block_id = p.block_id, bounds = BOUNDS }))
+		check(rex.session.focus_block({ block_id = p.block_id }))
+	else
+		check(rex.session.set_layer_state({ layer_id = p.layer_id, state = "normal", focus = true }))
+	end
+	last_shown = p.block_id
+end
+
+-- start pi in a new floating pane, in the cwd of `source`. With a `session`,
+-- resume it; otherwise start a new one under an id chosen here, so the picker
+-- knows what the pane holds before pi writes anything.
+local function start(w, source, session)
+	local current = shown_of(w)
+	if current ~= nil then
+		hide(current)
+	end
+	local id, args, title
+	if session ~= nil then
+		id, args, title = session.id, { "--session", session.id }, session.title
+	else
+		id = uuid()
+		args, title = { "--session-id", id }, "new " .. os.date("%H:%M")
+	end
+	local res, err = rex.session.new_layer({
+		window_id = w.window_id,
+		bounds = BOUNDS,
+		focus = true,
+		layout = {
+			block = {
+				flavor = SHELL,
+				-- labels are at most 64 bytes.
+				label = PREFIX .. cut(title, 40),
+				options = { command = { "pi", unpack(args) }, cwd = cwd_of(source) },
+			},
+		},
+	})
+	check(res, err)
+	last_shown = res and res.block_ids and res.block_ids[1]
+	if last_shown ~= nil then
+		started_with[last_shown] = id
+	end
+end
+
+rex.action({
+	name = "pi_toggle",
+	title = "Toggle pi",
+	category = "pi",
+	keywords = "pi agent sidebar toggle",
+	run = function(ctx)
+		local w = scan(ctx.block_id)
+		local current = shown_of(w)
+		if current ~= nil then
+			if current.block_id == ctx.block_id then
+				hide(current)
+			else
+				show(w, current)
+			end
+			return
+		end
+
+		local hidden = {}
+		for _, p in ipairs(w.pis) do
+			hidden[#hidden + 1] = p
+		end
+		for _, p in ipairs(detached_pis()) do
+			hidden[#hidden + 1] = p
+		end
+		for _, p in ipairs(hidden) do
+			if p.block_id == last_shown then
+				return show(w, p)
+			end
+		end
+		if hidden[1] ~= nil then
+			return show(w, hidden[1])
+		end
+		start(w, source_for(ctx, w))
+	end,
+})
+
+rex.action({
+	name = "pi_new",
+	title = "New pi Session",
+	category = "pi",
+	keywords = "pi agent new session",
+	run = function(ctx)
+		local w = scan(ctx.block_id)
+		start(w, source_for(ctx, w))
+	end,
+})
+
+rex.action({
+	name = "pi_sessions",
+	title = "pi Sessions…",
+	category = "pi",
+	keywords = "pi agent sessions resume switch",
+	run = function(ctx)
+		local w = scan(ctx.block_id)
+		local source = source_for(ctx, w)
+		-- sessions already open in a pane, so the picker can mark them.
+		local open = {}
+		for _, p in ipairs(all_pis(w)) do
+			open[#open + 1] = session_of(p.block_id)
+		end
+		check(rex.session.new_layer({
+			window_id = w.window_id,
+			bounds = PICK_BOUNDS,
+			focus = true,
+			layout = {
+				block = {
+					flavor = SHELL,
+					label = "pi sessions",
+					options = {
+						command = { PICK, cwd_of(source) or os.getenv("HOME"), source, table.concat(open, ",") },
+					},
+				},
+			},
+		}))
+	end,
+})
+
+-- what pi-pick runs once you choose: show the pane that already holds the
+-- session, or start pi on it. `source` is the pane the picker was opened from.
+rex.action({
+	name = "pi_open",
+	title = "Open pi Session",
+	category = "pi",
+	args = { session = "string", source = "string", title = "string?" },
+	run = function(_, args)
+		local w = scan(args.source)
+		if args.session == "new" then
+			return start(w, args.source)
+		end
+		for _, p in ipairs(all_pis(w)) do
+			if session_of(p.block_id) == args.session then
+				return show(w, p)
+			end
+		end
+		local title = args.title ~= nil and args.title ~= "" and args.title or args.session
+		start(w, args.source, { id = args.session, title = title })
+	end,
+})
