@@ -9,9 +9,10 @@
   `Promise.allSettled` instead of chaining them through bash with `;` or loops.
 - Prefer reading and explaining over editing.
 - Do not use sub-agents.
-- Your edits are reviewed hunk by hunk in nvim, which only sees changes made with `edit`
-  or `write`. Change files only with those tools, never from `bash` (`sed -i`, redirects,
-  `tee`, inline scripts). Formatters and codegen are fine.
+- Your edits are reviewed hunk by hunk in nvim. Changes from `bash` are reviewed too,
+  but only in the repo of the working directory, so prefer `edit`/`write` for files in
+  other repos. A file deleted from `bash` isn't shown for review yet, so say when you
+  delete one.
 
 ## Writing
 

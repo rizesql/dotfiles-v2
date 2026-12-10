@@ -7,27 +7,22 @@ proposes. See `config/agent/extensions/pi-review.ts` and
 
 ## see bash changes
 
-Baselines are only recorded on `edit`/`write`, so `sed -i`, redirects, formatters and
-codegen skip review.
+Done: `pi-review.ts` snapshots the cwd's repo at `agent_start`/`agent_end` and gives
+every file that changed in between a baseline. Created files go to `created`, deleted
+ones to `deleted` (`<blob>\t<path>`), renames are a delete plus a create. Edits you
+make between runs are folded into pending baselines with `git merge-file --ours`
+(`foldUserEdits`), unless they touch or sit next to one of pi's hunks. Left:
 
-- `agent_start`: snapshot the worktree into a tree object. Copy the real index to a
-  temp file, `git add -A`, `write-tree`. Copying the index first means git only
-  re-hashes changed files.
-- `agent_end`: snapshot again. Every file that differs between the two snapshots and
-  has no baseline yet gets its blob from the start snapshot.
-- once this works, drop the "never edit from bash" rule in
-  `config/agent/APPEND_SYSTEM.md` (the Workflow section).
-- cost (measured 2026-12-10, copied index, objects in a temp dir): 33-61 ms in
-  `~/.dotfiles` and `work/codestory/fepra-2`, about 190 ms in `projects/t3code`
-  (29k files). That's the same as `git status` there. Two snapshots per run is
-  fine. If it ever gets slow, try `core.fsmonitor` + `core.untrackedCache`.
-- known gap: your own edits made while pi runs get attributed to pi and land in
-  review. Probably fine.
-- bash can delete and rename, which `edit`/`write` can't:
-  - deleted: baseline exists, file is gone, so nvim has no buffer to show it.
-    The picker shows "deleted": accept forgets it, reject restores the baseline.
-  - created: add to `created`, so rejecting deletes it, as with `write`.
-  - renamed: a delete plus a create, covered by the two above.
+- deleted files are recorded but nothing shows them. The picker should list them:
+  accept drops the line from `deleted`, reject restores the blob.
+- only the cwd's repo is snapshotted. Bash changes in another repo still skip review.
+- your own edits made while pi runs get attributed to pi and land in review.
+- `end-tree` is per repo, not per session: with two pi sessions in one repo, one
+  session's mid-run edits can get folded in as yours.
+- an edit adjacent to a pi hunk counts as a conflict (merge-file needs a line
+  between), so it stays in the hunk. zed folds those too.
+- if snapshots ever get slow: `core.fsmonitor` + `core.untrackedCache`. Measured
+  2026-12-10: 33-61 ms in `~/.dotfiles`, about 190 ms in `projects/t3code`.
 
 ## tell pi what changed since its last turn
 
@@ -89,7 +84,7 @@ unreachable and `git gc` drops them.
 ## order
 
 1. ~~delete nvim's pi sidebar and snacks lazygit~~ (done).
-2. snapshots + bash visibility. The rest builds on them.
+2. ~~snapshots + bash visibility~~ (done, minus showing deletions).
 3. hunk picker.
 4. tell pi about rejections.
 5. turn chain, review capsule, rex tab/float toggle, in whatever order bites.
