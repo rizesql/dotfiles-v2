@@ -36,6 +36,8 @@ rex.bind(P .. "b", "pane.copy_mode.enter")
 rex.bind(P .. "g", "lazygit_toggle")
 -- "diff": pi's pending hunks, see rizesql/review.lua.
 rex.bind(P .. "d", "review_toggle")
+-- claude.ai's usage page, see rizesql/usage.lua.
+rex.bind(P .. "u", "usage_toggle")
 -- "pop out": the focused float into a tab of its own, or back. Each pop
 -- action checks the focused pane's label and does nothing on a pane that
 -- isn't its own, so trying both in turn picks the right one.

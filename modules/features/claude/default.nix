@@ -21,6 +21,15 @@
           exec ${pkgs.claude-code}/bin/claude "$@"
         '';
       };
+      # claude.ai's usage page in a terminal, for Rex's usage float; see usage.mjs.
+      claude-usage = pkgs.writeShellApplication {
+        name = "claude-usage";
+        runtimeInputs = [ pkgs.nodejs ];
+        text = ''
+          export CLAUDE_USAGE_CLAUDE=${pkgs.claude-code}/bin/claude
+          exec node ${./usage.mjs} "$@"
+        '';
+      };
     in
     {
       imports = [ self.modules.claudeCredential ];
@@ -28,6 +37,7 @@
       environment.systemPackages = [
         claude-token
         claude
+        claude-usage
       ];
       # A path, not a secret, so a global variable is fine. Zed picks it up through shell_hook.
       environment.variables.CLAUDE_CODE_EXECUTABLE = "${claude}/bin/claude";
