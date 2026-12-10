@@ -42,12 +42,9 @@ over 300 lines. Left:
 ## hunk picker with bulk actions
 
 Done: `ctrl+space d` in rex opens `pi-review-pick` (`config/agent/scripts/review-pick.sh`
-over `review.mjs`), with deleted files listed. `?` shows the keys. Left:
-
-- picker hunks are `git diff -U0` hunks, grouped differently from nvim's (`groups()`
-  in `pi_review.lua`): a deletion next to a change is two rows in the picker, one
-  header in nvim. Same index, so only the counts differ.
-- a binary file gets only file-level accept/reject.
+over `review.mjs`). One row per file, its whole diff with 10 lines of context in the
+preview, accept/reject per file. Single hunks are nvim's `gh`/`gH`, which `enter`
+opens. `?` shows the keys.
 
 ## hunks belong to the latest turn that touched them
 

@@ -1,4 +1,4 @@
--- pi's pending hunks in a floating pane: pi-review-pick, an fzf list with
+-- the files pi changed, in a floating pane: pi-review-pick, an fzf list with
 -- accept/reject keys (modules/features/pi/config/agent/scripts/review-pick.sh).
 --
 -- While a repo has something pending, its picker stays around: closing it (q,
@@ -86,7 +86,7 @@ local function window_of(block_id)
 	return nil
 end
 
--- how many hunks, deleted files and binary files wait in `repo`'s inbox. 0 when
+-- how many files wait in `repo`'s inbox. 0 when
 -- pi-review fails, so a broken inbox doesn't leave a capsule stuck open.
 local function pending(repo)
 	local r = rex.exec(COUNT, { cwd = repo, timeout = 10 })

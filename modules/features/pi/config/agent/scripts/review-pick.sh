@@ -1,8 +1,8 @@
 # runs inside the float Rex's review_toggle action opens
-# (modules/features/rex/config/rizesql/review.lua). Lists pi's pending hunks with
-# pi-review (scripts/review.mjs) and accepts or rejects them, so reviewing doesn't
-# need nvim open. nvim's buffers follow: pi-review touches <git dir>/pi-review, which
-# pi_review.lua watches.
+# (modules/features/rex/config/rizesql/review.lua). Lists the files pi changed with
+# pi-review (scripts/review.mjs), shows each one's whole diff, and accepts or rejects
+# it as a file. Single hunks are nvim's (gh/gH), which enter opens. nvim's buffers
+# follow: pi-review touches <git dir>/pi-review, which pi_review.lua watches.
 #
 # inside Rex, q and esc hand the picker back to review.lua, which minimizes it to a
 # `review · <n>` capsule while anything is pending and closes it otherwise. Every
@@ -30,11 +30,14 @@ _review_help() {
   cat <<'EOF'
 keys
 
-  enter     open in nvim at the hunk, back here on :q
-  ctrl-y    accept: keep the change (on a file row, all of it)
-  ctrl-x    reject: undo the change (on a file row, all of it)
-  alt-y     accept everything
-  alt-x     reject everything, after a [y/N]
+  j, k      next / previous file
+  ctrl-d/u  scroll the diff down / up
+  enter     open in nvim at the first change; review
+            single hunks there with gh / gH, :q returns
+  ctrl-y    accept the file: keep all of pi's changes
+  ctrl-x    reject the file: undo all of them
+  alt-y     accept every file
+  alt-x     reject every file, after a [y/N]
   /         search, esc to stop
   ?         this list, or back to the diff
   ctrl-r    reload
@@ -58,9 +61,9 @@ _review_sync() {
   _review_rex review_sync repo="$PI_REVIEW_REPO" >/dev/null 2>&1 &
 }
 
-# act on the row: kind, path, key. The placeholder row ("nothing pending") has kind -.
+# act on the row: kind, path. The placeholder row ("nothing pending") has kind -.
 _review_act() {
-  case $2 in F | H | D) "$PI_REVIEW" "$1" "$2" "$3" "$4" && _review_sync ;; esac
+  case $2 in F | D) "$PI_REVIEW" "$1" "$2" "$3" && _review_sync ;; esac
 }
 
 _review_all() {
@@ -68,7 +71,7 @@ _review_all() {
 }
 
 _review_open() {
-  case $1 in F | H) nvim -n "+$3" -- "$2" ;; esac
+  case $1 in F) nvim -n "+$3" -- "$2" ;; esac
 }
 
 _review_reject_all() {
@@ -86,7 +89,7 @@ _review_close() {
   fi
 }
 
-# q and ? type into the query while searching, and act otherwise.
+# letter keys type into the query while searching, and act otherwise.
 _review_key() {
   if [ "$FZF_INPUT_STATE" = enabled ]; then
     echo "put($1)"
@@ -94,9 +97,11 @@ _review_key() {
   fi
   case $1 in
   q) _review_close ;;
+  j) echo down ;;
+  k) echo up ;;
   '?')
     if [ "$FZF_PREVIEW_LABEL" = " keys " ]; then
-      echo "change-preview(\"\$PI_REVIEW\" preview {1} {2} {3})+change-preview-label( diff )"
+      echo "change-preview(\"\$PI_REVIEW\" preview {1} {2})+change-preview-label( diff )"
     else
       echo "change-preview(_review_help)+change-preview-label( keys )"
     fi
@@ -120,20 +125,24 @@ export -f _review_help _review_rex _review_sync _review_act _review_all _review_
 # single quotes on purpose here and in --preview: fzf's shell expands $PI_REVIEW.
 # shellcheck disable=SC2016
 reload='reload("$PI_REVIEW" list)'
-footer=$'\e[2menter open · ctrl-y accept · ctrl-x reject · / search · ? keys · q close\e[0m'
+footer=$'\e[2mj/k file · ctrl-d/u scroll · enter open · ctrl-y accept · ctrl-x reject · ? keys · q close\e[0m'
 
+# the list is narrow and the diff wide: delta wraps long lines itself, to the
+# preview's width, so fzf doesn't wrap them again.
 # shellcheck disable=SC2016
-"$PI_REVIEW" list | fzf --ansi --delimiter='\t' --with-nth=5 --no-sort --tiebreak=index \
+"$PI_REVIEW" list | fzf --ansi --delimiter='\t' --with-nth=4 --no-sort --tiebreak=index \
   --with-shell='bash -c' \
   --layout=reverse --info=inline-right --prompt='review › ' \
   --no-input \
   --header="$toplevel" \
   --footer="$footer" \
-  --preview='"$PI_REVIEW" preview {1} {2} {3}' --preview-label=' diff ' \
-  --preview-window='right,60%,wrap' \
-  --bind="enter:execute(_review_open {1} {2} {4})+$reload" \
-  --bind="ctrl-y:execute-silent(_review_act accept {1} {2} {3})+$reload" \
-  --bind="ctrl-x:execute-silent(_review_act reject {1} {2} {3})+$reload" \
+  --preview='"$PI_REVIEW" preview {1} {2}' --preview-label=' diff ' \
+  --preview-window='right,72%' \
+  --bind="enter:execute(_review_open {1} {2} {3})+$reload" \
+  --bind="ctrl-y:execute-silent(_review_act accept {1} {2})+$reload" \
+  --bind="ctrl-x:execute-silent(_review_act reject {1} {2})+$reload" \
+  --bind="ctrl-d:preview-half-page-down,ctrl-u:preview-half-page-up" \
+  --bind="j:transform(_review_key j),k:transform(_review_key k)" \
   --bind="alt-y:execute-silent(_review_all accept-all)+$reload" \
   --bind="alt-x:execute(_review_reject_all)+$reload" \
   --bind="ctrl-r:$reload" \
