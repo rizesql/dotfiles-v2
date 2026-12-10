@@ -153,32 +153,42 @@ end
 ---@field above boolean
 ---@field hunks table[]
 
---- Hunks drawn on the same line, which share a header and are accepted or rejected
---- together. A deletion sits on the line after it, and the next hunk can start there:
---- linematch turns `b, c` -> `B` into "delete b" plus "change c". Handled one at a
---- time, accepting the first leaves the other looking like nothing happened.
+--- Unchanged lines allowed between two hunks of one group. mini.diff diffs with no
+--- context and linematch, so a rewritten block comes back as a hunk per line or two;
+--- `git diff` (and the Rex picker) merges changes up to 2 x its 3 context lines apart,
+--- and this does the same.
+local GROUP_GAP = 6
+
+--- Hunks close enough to read as one change, which share a header and are accepted or
+--- rejected together. Within GROUP_GAP lines of each other, which also covers a
+--- deletion sitting on the line where the next hunk starts: linematch turns
+--- `b, c` -> `B` into "delete b" plus "change c", and handled one at a time,
+--- accepting the first leaves the other looking like nothing happened.
 ---@param n_lines integer
----@param hunks table[] in buffer order
+---@param hunks table[]
 ---@return PiReviewGroup[] sorted by line
 local function groups(n_lines, hunks)
-  local res, by_line = {}, {}
+  local placed = {}
   for _, h in ipairs(hunks) do
     local row, above = anchor(h, n_lines)
     local line = row + 1
     local last = h.buf_count > 0 and h.buf_start + h.buf_count - 1 or line
-    local g = by_line[line]
-    if not g then
-      g = { line = line, last = last, above = true, hunks = {} }
-      by_line[line] = g
-      table.insert(res, g)
-    end
-    g.last = math.max(g.last, last)
-    g.above = g.above and above
-    table.insert(g.hunks, h)
+    table.insert(placed, { h = h, line = line, last = last, above = above })
   end
-  table.sort(res, function(a, b)
+  table.sort(placed, function(a, b)
     return a.line < b.line
   end)
+  local res = {}
+  for _, p in ipairs(placed) do
+    local g = res[#res]
+    if g and p.line <= g.last + 1 + GROUP_GAP then
+      g.last = math.max(g.last, p.last)
+    else
+      g = { line = p.line, last = p.last, above = p.above, hunks = {} }
+      table.insert(res, g)
+    end
+    table.insert(g.hunks, p.h)
+  end
   return res
 end
 
@@ -292,130 +302,9 @@ local function cwd_repo()
   return repo_for_dir(vim.uv.fs_realpath(vim.fn.getcwd()) or vim.fn.getcwd())
 end
 
-local QF_TITLE = "pi review"
-
---- A pending file's hunks, diffed and grouped the way its buffer shows them, so the list
---- and the picker count and place hunks like the in-buffer headers do.
----@param repo PiReviewRepo
----@param p { file: string, sha: string }
----@return PiReviewGroup[], string[] ref, string[] now
-local function file_groups(repo, p)
-  local base = git(repo.toplevel, { "cat-file", "blob", p.sha }) or ""
-  local now = vim.fn.readfile(p.file)
-  local opts = MiniDiff.config.options
-  local diff = vim.text.diff(base, table.concat(now, "\n") .. "\n", {
-    result_type = "indices",
-    ctxlen = 0,
-    interhunkctxlen = 0,
-    algorithm = opts.algorithm,
-    indent_heuristic = opts.indent_heuristic,
-    linematch = opts.linematch,
-  }) --[[@as integer[][] ]]
-  local hunks = vim.tbl_map(function(d)
-    return { ref_start = d[1], ref_count = d[2], buf_start = d[3], buf_count = d[4] }
-  end, diff)
-  return groups(#now, hunks), vim.split(base, "\n"), now
-end
-
---- A group as diff lines with a little context, in the order the buffer shows them.
----@param g PiReviewGroup
----@param ref string[]
----@param now string[]
-local function group_diff(g, ref, now)
-  local out = {}
-  local function context(from, to)
-    for l = math.max(from, 1), math.min(to, #now) do
-      table.insert(out, " " .. now[l])
-    end
-  end
-  -- A trailing deletion is drawn below the last line, so that line is context above it.
-  if g.above then
-    context(g.line - 3, g.line - 1)
-  else
-    context(g.line - 2, g.line)
-  end
-  local changed_last = g.line - 1
-  for _, h in ipairs(g.hunks) do
-    for l = h.ref_start, h.ref_start + h.ref_count - 1 do
-      table.insert(out, "-" .. (ref[l] or ""))
-    end
-    for l = h.buf_start, h.buf_start + h.buf_count - 1 do
-      table.insert(out, "+" .. now[l])
-    end
-    if h.buf_count > 0 then
-      changed_last = math.max(changed_last, h.buf_start + h.buf_count - 1)
-    end
-  end
-  if g.above then
-    context(changed_last + 1, changed_last + 3)
-  end
-  return table.concat(out, "\n")
-end
-
---- Pending files as quickfix items, each pointing at its first change.
----@param repo PiReviewRepo
-local function qf_items(repo)
-  local items = {}
-  for _, p in ipairs(M.pending(repo)) do
-    local all = file_groups(repo, p)
-    local first = all[1] and math.max(all[1].line, 1) or 1
-    local text = ("%d hunk%s"):format(#all, #all == 1 and "" or "s")
-      .. (p.created and ", new file" or "")
-    table.insert(items, { filename = p.file, lnum = first, text = text })
-  end
-  return items
-end
-
---- Open the files pending review in the quickfix list.
-function M.list()
-  local repo = cwd_repo()
-  if not repo then
-    vim.notify("pi review: not in a git repo", vim.log.levels.WARN)
-    return
-  end
-  local items = qf_items(repo)
-  vim.fn.setqflist({}, " ", { title = QF_TITLE, items = items })
-  if #items == 0 then
-    vim.notify("pi review: nothing pending")
-    return
-  end
-  vim.cmd.copen()
-end
-
---- Pending hunks across the repo in a picker, each previewed as a diff against its baseline.
-function M.pick()
-  local repo = cwd_repo()
-  if not repo then
-    vim.notify("pi review: not in a git repo", vim.log.levels.WARN)
-    return
-  end
-  local items = {}
-  for _, p in ipairs(M.pending(repo)) do
-    local all, ref, now = file_groups(repo, p)
-    for i, g in ipairs(all) do
-      table.insert(items, {
-        file = p.file,
-        text = ("%s %d/%d%s"):format(p.rel, i, #all, p.created and " new" or ""),
-        pos = { math.max(g.line, 1), 0 },
-        preview = { text = group_diff(g, ref, now), ft = "diff", loc = false },
-      })
-    end
-  end
-  if #items == 0 then
-    vim.notify("pi review: nothing pending")
-    return
-  end
-  Snacks.picker({
-    source = "pi_review",
-    title = "pi review",
-    items = items,
-    format = "file",
-    preview = "preview",
-  })
-end
-
---- Reload files pi changed, switch buffers between the pi and git sources as their
---- baselines come and go, and refresh the quickfix list if it shows pending files.
+--- Reload files pi changed, and switch buffers between the pi and git sources as their
+--- baselines come and go. The list of pending files lives in Rex (ctrl+space d,
+--- modules/features/pi/config/agent/scripts/review-pick.sh).
 ---@param opts? { notify?: boolean }
 function M.refresh(opts)
   local repo = cwd_repo()
@@ -442,9 +331,6 @@ function M.refresh(opts)
     end
   end
 
-  if vim.fn.getqflist({ title = 0 }).title == QF_TITLE then
-    vim.fn.setqflist({}, "r", { title = QF_TITLE, items = qf_items(repo) })
-  end
   local count = vim.tbl_count(pending)
   if opts and opts.notify and count > 0 then
     vim.notify(("pi: %d file%s to review"):format(count, count == 1 and "" or "s"))
@@ -713,19 +599,33 @@ function M.decorate(buf)
 
   local ref = vim.split(data.ref_text, "\n")
   local tab = (" "):rep(vim.bo[buf].tabstop)
-  local all = groups(vim.api.nvim_buf_line_count(buf), data.hunks)
+  local n_lines = vim.api.nvim_buf_line_count(buf)
+  local all = groups(n_lines, data.hunks)
+
+  -- Virtual lines per buffer row, above and below it, in the order they're added: a
+  -- group's header, then the lines each of its hunks replaced, each at its own hunk.
+  -- One extmark per row and side, as the order of several on one row isn't defined.
+  local rows = { [true] = {}, [false] = {} }
+  local function add(row, above, line)
+    rows[above][row] = rows[above][row] or {}
+    table.insert(rows[above][row], line)
+  end
+
   for i, g in ipairs(all) do
-    local virt = {
+    add(
+      math.max(g.line - 1, 0),
+      g.above,
       full_width({
         { " ▍ pi ", "PiReviewHeader" },
         { ("hunk %d/%d"):format(i, #all), "PiReviewHeader" },
         { "    ␣a accept   ␣r reject   ␣A / ␣R whole file", "PiReviewHint" },
-      }),
-    }
+      })
+    )
     for _, h in ipairs(g.hunks) do
+      local row, above = anchor(h, n_lines)
       for l = h.ref_start, h.ref_start + h.ref_count - 1 do
         local text = (ref[l] or ""):gsub("\t", tab)
-        table.insert(virt, full_width({ { text, "PiReviewDelete" } }))
+        add(math.max(row, 0), above, full_width({ { text, "PiReviewDelete" } }))
       end
       for l = h.buf_start, h.buf_start + h.buf_count - 1 do
         vim.api.nvim_buf_set_extmark(
@@ -737,23 +637,20 @@ function M.decorate(buf)
         )
       end
     end
+  end
 
-    vim.api.nvim_buf_set_extmark(buf, ns, math.max(g.line - 1, 0), 0, {
-      virt_lines = virt,
-      virt_lines_above = g.above,
-      priority = 200,
-    })
+  for above, by_row in pairs(rows) do
+    for row, virt in pairs(by_row) do
+      vim.api.nvim_buf_set_extmark(buf, ns, row, 0, {
+        virt_lines = virt,
+        virt_lines_above = above,
+        priority = 200,
+      })
+    end
   end
 end
 
 function M.setup()
-  vim.api.nvim_create_user_command(
-    "PiReview",
-    M.list,
-    { desc = "Files pending pi review" }
-  )
-  vim.keymap.set("n", "<leader>gp", M.pick, { desc = "Pending pi hunks" })
-
   local group = vim.api.nvim_create_augroup("pi-review", { clear = true })
   vim.api.nvim_create_autocmd("User", {
     group = group,

@@ -3,11 +3,11 @@
 --
 -- While a repo has something pending, its picker stays around: closing it (q,
 -- esc, the key) minimizes it to a capsule labelled `review · <n>`, and it only
--- quits once nothing is left. pi keeps the capsule current: at agent_end,
--- extensions/pi-review.ts runs `rex do review_sync repo=<toplevel>` from pi's
--- pane, which creates the capsule in pi's window if there's none, relabels it,
--- and reloads its list. The picker runs review_sync after each accept/reject
--- too, so it relabels itself and closes once the inbox is empty.
+-- quits once nothing is left. At agent_end, extensions/pi-review.ts runs
+-- `rex do review_sync repo=<toplevel>` from pi's pane, which creates the
+-- capsule in pi's window if there's none. From then on the picker keeps
+-- itself current: it watches the inbox and the pending files, reloads its list,
+-- and runs review_sync to relabel itself or close once the inbox is empty.
 --
 -- Nothing here is kept in memory: a picker is a floating block labelled
 -- `review…`, and its repo is the cwd of the picker's process, which starts in
@@ -22,8 +22,6 @@ local BIN = "/run/current-system/sw/bin/"
 local PICK = BIN .. "pi-review-pick"
 local COUNT = { BIN .. "pi-review", "count" }
 local GIT = BIN .. "git"
--- fzf's reload key in the picker (ctrl-r), typed into its terminal.
-local RELOAD = "\x12"
 
 local function check(res, err)
 	if err ~= nil then
@@ -101,10 +99,6 @@ local function close(ctx, p)
 	check(rex.call("block.close", { session_id = ctx.session_id, block_id = p.block_id }))
 end
 
-local function reload(p)
-	rex.block.call(TERMINAL, "write", { block_id = p.block_id, data = RELOAD })
-end
-
 local function open(window_id, repo, n, minimized)
 	local res = check(rex.session.new_layer({
 		window_id = window_id,
@@ -158,9 +152,7 @@ rex.action({
 		local window = window_of(ctx.block_id)
 		for _, p in ipairs(pickers()) do
 			if p.repo == repo and p.window_id == window then
-				check(rex.session.set_layer_state({ layer_id = p.layer_id, state = "normal", focus = true }))
-				-- it may have sat minimized through your own edits.
-				return reload(p)
+				return check(rex.session.set_layer_state({ layer_id = p.layer_id, state = "normal", focus = true }))
 			end
 		end
 		open(window, repo, pending(repo), false)
@@ -180,10 +172,11 @@ rex.action({
 	end,
 })
 
--- bring `repo`'s pickers in line with its inbox: relabel and reload them, close
--- them once it's empty, and start a minimized one in the caller's window if
--- there's something pending and no picker there. Called from pi's pane at
--- agent_end, and from the picker after each action.
+-- bring `repo`'s pickers in line with its inbox: relabel them, close them once
+-- it's empty, and start a minimized one in the caller's window if there's
+-- something pending and no picker there. Called from pi's pane at agent_end,
+-- and from the picker whenever its list changes. The pickers reload their own
+-- lists: typing a reload key into one could land in an nvim opened from it.
 rex.action({
 	name = "review_sync",
 	title = "pi Review: Sync",
@@ -199,10 +192,6 @@ rex.action({
 					close(ctx, p)
 				else
 					check(rex.session.set_block_label({ block_id = p.block_id, label = label(n) }))
-					-- the picker reloads itself after its own actions.
-					if p.block_id ~= ctx.block_id then
-						reload(p)
-					end
 					here = here or p.window_id == window
 				end
 			end

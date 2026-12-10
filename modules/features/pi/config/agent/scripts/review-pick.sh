@@ -5,8 +5,14 @@
 # follow: pi-review touches <git dir>/pi-review, which pi_review.lua watches.
 #
 # inside Rex, q and esc hand the picker back to review.lua, which minimizes it to a
-# `review · <n>` capsule while anything is pending and closes it otherwise. Every
-# action calls review_sync, which relabels the capsule. Outside Rex they just quit.
+# `review · <n>` capsule while anything is pending and closes it otherwise. Outside
+# Rex they just quit.
+#
+# the picker keeps itself current, minimized or not: a background loop looks every 2 s
+# at <git dir>/pi-review and the pending files themselves. When either changed (a pi
+# run, this picker, nvim's gh/gH, an edit in any editor), it reloads the list through
+# fzf's socket and calls review_sync for the capsule's label. Through the socket, not
+# by typing ctrl-r: with nvim open from enter, a typed key would land in nvim.
 #
 # usage: pi-review-pick <dir in the repo>
 cd "${1:-.}" || exit 1
@@ -18,6 +24,7 @@ toplevel=$(git rev-parse --show-toplevel 2>/dev/null) || {
 # review.lua tells pickers apart by their process's cwd: the repo's top level.
 cd "$toplevel" || exit 1
 export PI_REVIEW_REPO=$toplevel
+inbox="$(git rev-parse --absolute-git-dir)/pi-review"
 
 # tests point this at the checkout's script before pi-review is installed.
 export PI_REVIEW=${PI_REVIEW:-pi-review}
@@ -125,6 +132,34 @@ export -f _review_help _review_rex _review_sync _review_act _review_all _review_
 # single quotes on purpose here and in --preview: fzf's shell expands $PI_REVIEW.
 # shellcheck disable=SC2016
 reload='reload("$PI_REVIEW" list)'
+
+# fzf listens here; the watcher posts reloads to it.
+sock="${TMPDIR:-/tmp}/pi-review-$$.sock"
+
+# what the list depends on: the inbox's files and the pending files, each by mtime
+# (sub-second) and size. A pending file that's deleted drops out, which changes it too.
+_review_signature() {
+  {
+    stat -f '%Fm %z %N' "$inbox"/* 2>/dev/null
+    GIT_INDEX_FILE="$inbox/index" git ls-files -z 2>/dev/null | xargs -0 stat -f '%Fm %z %N' 2>/dev/null
+  } | cksum
+}
+
+watch_inbox() {
+  local prev next
+  prev=$(_review_signature)
+  while sleep 2; do
+    next=$(_review_signature)
+    [ "$next" = "$prev" ] && continue
+    prev=$next
+    curl -s -m 2 --unix-socket "$sock" -d "$reload" http://localhost >/dev/null 2>&1
+    _review_sync
+  done
+}
+mkdir -p "$inbox"
+watch_inbox &
+watcher=$!
+trap 'kill "$watcher" 2>/dev/null; rm -f "$sock"' EXIT
 footer=$'\e[2mj/k file · ctrl-d/u scroll · enter open · ctrl-y accept · ctrl-x reject · ? keys · q close\e[0m'
 
 # the list is narrow and the diff wide: delta wraps long lines itself, to the
@@ -132,6 +167,7 @@ footer=$'\e[2mj/k file · ctrl-d/u scroll · enter open · ctrl-y accept · ctrl
 # shellcheck disable=SC2016
 "$PI_REVIEW" list | fzf --ansi --delimiter='\t' --with-nth=4 --no-sort --tiebreak=index \
   --with-shell='bash -c' \
+  --listen="$sock" \
   --layout=reverse --info=inline-right --prompt='review › ' \
   --no-input \
   --header="$toplevel" \
