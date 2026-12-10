@@ -1,20 +1,10 @@
 # TODO
 
-- `ctrl+space o` pops the focused float into its own tab and back. Done for
-  lazygit (`lazygit_pop` in `config/rizesql/lazygit.lua`). pi next:
-  - same mechanics as lazygit: float -> tab via a placeholder window,
-    tab -> float by moving it into the origin tab first. Remember origin
-    window and bounds in memory.
-  - `ctrl+]` inside a pi tab goes back to the origin tab, as lazygit does.
-  - `pi_open`/`pi_sessions`: a session already open anywhere, tab included,
-    gets focused, never started twice. Today they only look at floating and
-    detached panes.
-  - the tab takes the pane's label (`pi · …`).
-  - undecided: popping a pi back into a tab that already shows a pi float.
-    Hiding the shown one keeps "one pi per window".
-  - once pi has `pi_pop`, bind `ctrl+space o` to an action that picks
-    `pi_pop` or `lazygit_pop` by the focused pane's label. No shared helper
-    between the two.
+- `pi_open` from pi-pick runs through `rex do`, which has no client, so it
+  can't switch the app's tab (`rex.client.queue` needs Remote Control in
+  Rex.app's settings). Picking a session that's open in another tab focuses
+  it in the session but the view stays put. Turn on Remote Control, or have
+  pi-pick pass `-C`, if that bites.
 - the pi-review hunk picker would be another rex float. See
   `modules/features/pi/TODO.md`.
 - review capsule: while a repo has pending hunks, keep the picker as a

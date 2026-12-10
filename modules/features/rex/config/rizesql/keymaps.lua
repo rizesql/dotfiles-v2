@@ -34,8 +34,27 @@ rex.bind(P .. "e", "pane.minimize_all_floating")
 rex.bind(P .. "b", "pane.copy_mode.enter")
 
 rex.bind(P .. "g", "lazygit_toggle")
--- "pop out": the focused float into a tab of its own, or back.
-rex.bind(P .. "o", "lazygit_pop")
+-- "pop out": the focused float into a tab of its own, or back. Each pop
+-- action checks the focused pane's label and does nothing on a pane that
+-- isn't its own, so trying both in turn picks the right one.
+rex.action({
+	name = "pane_pop",
+	title = "Pane: Tab / Float",
+	category = "Pane",
+	keywords = "pane tab float pop pi lazygit",
+	run = function()
+		for _, action in ipairs({ "pi_pop", "lazygit_pop" }) do
+			local popped, err = rex.invoke(action)
+			if err ~= nil then
+				error(err, 0)
+			end
+			if popped then
+				return
+			end
+		end
+	end,
+})
+rex.bind(P .. "o", "pane_pop")
 
 -- pi keys work the same in any pane, nvim included.
 -- Rex takes them before the program does: <C-]> no longer reaches nvim, and

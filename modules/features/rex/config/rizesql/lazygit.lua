@@ -192,12 +192,13 @@ rex.action({
 		local lg = find_lazygit(view)
 		-- only the focused pane pops, so the key does nothing elsewhere.
 		if lg == nil or lg.block_id ~= ctx.block_id then
-			return
+			return false
 		end
 		if lg.floating then
 			pop_out(ctx, lg)
 		else
 			pop_in(ctx, view, lg)
 		end
+		return true
 	end,
 })
