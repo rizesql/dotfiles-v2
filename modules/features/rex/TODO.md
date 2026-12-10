@@ -1,17 +1,20 @@
 # TODO
 
-- pi (`config/rizesql/pi.lua`): keep a pi pane's size when it's hidden.
-  Hiding detaches the pane, so it currently comes back at the default
-  `BOUNDS` and loses any manual resize. Keeping the size in memory, next to
-  `started_with`, is enough. Losing it on a config reload is fine.
-- a shortcut that moves the focused floating pane into its own tab, and moves
-  it back to a floating pane when pressed again.
-  - pi: the pane must keep its `pi ·` label and session id so toggling and
-    resuming still find it.
-  - lazygit (`config/rizesql/lazygit.lua`): same behavior.
-  - maybe one keybind for both that acts on whichever pane has focus, keyed
-    off the label (`pi ·` prefix vs `lazygit`).
-  - no shared helper between pi and lazygit until a third pane needs it.
+- `ctrl+space o` pops the focused float into its own tab and back. Done for
+  lazygit (`lazygit_pop` in `config/rizesql/lazygit.lua`). pi next:
+  - same mechanics as lazygit: float -> tab via a placeholder window,
+    tab -> float by moving it into the origin tab first. Remember origin
+    window and bounds in memory.
+  - `ctrl+]` inside a pi tab goes back to the origin tab, as lazygit does.
+  - `pi_open`/`pi_sessions`: a session already open anywhere, tab included,
+    gets focused, never started twice. Today they only look at floating and
+    detached panes.
+  - the tab takes the pane's label (`pi · …`).
+  - undecided: popping a pi back into a tab that already shows a pi float.
+    Hiding the shown one keeps "one pi per window".
+  - once pi has `pi_pop`, bind `ctrl+space o` to an action that picks
+    `pi_pop` or `lazygit_pop` by the focused pane's label. No shared helper
+    between the two.
 - the pi-review hunk picker would be another rex float. See
   `modules/features/pi/TODO.md`.
 - review capsule: while a repo has pending hunks, keep the picker as a
@@ -46,13 +49,8 @@ Rule of thumb: rex owns processes and layout, nvim owns buffers. A feature
 that runs a separate program in a terminal goes to rex. A feature whose
 result is a buffer stays in nvim.
 
-- delete nvim's pi sidebar (`nvim/plugin/pi_sidebar.lua`,
-  `nvim/lua/pi_sidebar.lua`). `config/rizesql/pi.lua` replaced it, but it's
-  still loaded and holds `<C-]>`, `<M-n>`, `<M-s>`.
-- delete snacks lazygit (`nvim/plugin/snacks.lua`: `lazygit = { ... }`, the
-  `<leader>gg` map, the `TabNewEntered` fold-back). Use the rex float. Files
-  are rarely opened from lazygit, and opening one starts a nested nvim in
-  the lazygit pane (confirmed). Fine unless it gets annoying.
+- done: nvim's pi sidebar and snacks lazygit are gone. Opening a file from
+  the rex lazygit float starts a nested nvim in that pane.
 - keep in nvim: oil (edits the filesystem as a buffer), fff and the snacks
   pickers, mini.diff and pi_review inline hunks, smart-splits (bridges both
   sides), nvim tabs (buffer layouts, not process layouts), mini.sessions.

@@ -8,36 +8,13 @@ function M.name()
   return (vim.fn.getcwd():gsub("/", "%%"))
 end
 
--- MiniSessions.read() wipes every buffer with `%bwipeout!`, which kills running pi
--- sessions (lua/pi_sidebar.lua) along with their terminals.
-local function pi_running()
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.b[buf].pi_session then
-      return true
-    end
-  end
-  return false
-end
-
----@param name string
-local function read(name)
-  if pi_running() then
-    vim.notify(
-      "Close pi sessions first: restoring a session wipes every buffer",
-      vim.log.levels.WARN
-    )
-    return
-  end
-  MiniSessions.read(name)
-end
-
 function M.restore()
   local name = M.name()
   if not MiniSessions.detected[name] then
     vim.notify("No session for " .. vim.fn.getcwd(), vim.log.levels.WARN)
     return
   end
-  read(name)
+  MiniSessions.read(name)
 end
 
 function M.select()
@@ -50,7 +27,7 @@ function M.select()
     end,
   }, function(name)
     if name then
-      read(name)
+      MiniSessions.read(name)
     end
   end)
 end
@@ -65,8 +42,8 @@ function M.write_on_exit()
     return
   end
 
-  -- Terminals stay out of the session (sessionoptions), so the pi sidebar would come back
-  -- as an empty split.
+  -- Terminals stay out of the session (sessionoptions), so a terminal split would come
+  -- back empty.
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     local buf = vim.api.nvim_win_get_buf(win)
     local tab = vim.api.nvim_win_get_tabpage(win)

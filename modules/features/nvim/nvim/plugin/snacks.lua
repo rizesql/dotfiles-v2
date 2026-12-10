@@ -161,9 +161,6 @@ Snacks.setup({
 
   -- vim.ui.select (code actions, M6's session list) goes through the picker too.
   picker = { enabled = true },
-  -- Your lazygit is wrapped with its own config file, and the theme snacks would generate
-  -- needs hex colours this colorscheme doesn't have.
-  lazygit = { enabled = true, configure = false },
   gitbrowse = { enabled = true },
   -- Highlight other references to the word under the cursor; ]] / [[ jump between them.
   words = { enabled = true },
@@ -187,29 +184,7 @@ Snacks.toggle.scroll():map("<leader>uS")
 Snacks.toggle.zen():map("<leader>uz")
 Snacks.toggle.zoom():map("<leader>uZ")
 
--- Git
--- lazygit's nvim-remote preset (modules/features/lazygit/config.yml) opens files with
--- --remote-tab. While lazygit runs, fold such a tab back into the window it was opened from.
-local lazygit ---@type { term: snacks.win, origin: integer }?
-vim.keymap.set("n", "<leader>gg", function()
-  lazygit = { origin = vim.api.nvim_get_current_win(), term = Snacks.lazygit() }
-end, { desc = "Lazygit" })
-vim.api.nvim_create_autocmd("TabNewEntered", {
-  group = vim.api.nvim_create_augroup("lazygit-edit", { clear = true }),
-  callback = function()
-    local lg = lazygit
-    if not (lg and lg.term:buf_valid() and vim.api.nvim_win_is_valid(lg.origin)) then
-      return
-    end
-    -- The file isn't in the new tab yet; --remote-tab edits it after this event.
-    vim.schedule(function()
-      local buf = vim.api.nvim_get_current_buf()
-      vim.cmd.tabclose()
-      vim.api.nvim_win_set_buf(lg.origin, buf)
-      vim.api.nvim_set_current_win(lg.origin)
-    end)
-  end,
-})
+-- Git. lazygit runs in a Rex floating pane (modules/features/rex/config/rizesql/lazygit.lua).
 vim.keymap.set({ "n", "x" }, "<leader>gB", function()
   Snacks.gitbrowse()
 end, { desc = "Open on GitHub" })

@@ -71,7 +71,7 @@ require("lazyload").on_vim_enter(function()
   -- Branch for the statusline, and :Git for one-off commands.
   require("mini.git").setup()
 
-  -- One session per cwd (lua/session.lua). Terminals (pi, lazygit) can't be restored.
+  -- One session per cwd (lua/session.lua). Terminals can't be restored.
   -- autowrite is off because write_on_exit already writes on VimLeavePre.
   vim.opt.sessionoptions:remove({ "blank", "terminal" })
   require("mini.sessions").setup({ autowrite = false, file = "" })

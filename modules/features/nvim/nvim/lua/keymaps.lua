@@ -81,7 +81,7 @@ vim.keymap.set("n", "<leader>bo", function()
   for _, win in pairs(vim.api.nvim_list_wins()) do
     visible[vim.api.nvim_win_get_buf(win)] = true
   end
-  -- Only touches listed buffers, so hidden pi sessions survive; asks before dropping
+  -- Only touches listed buffers, so hidden terminals survive; asks before dropping
   -- unsaved changes.
   Snacks.bufdelete({
     filter = function(buf)

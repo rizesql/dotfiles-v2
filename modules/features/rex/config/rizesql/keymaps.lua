@@ -34,8 +34,10 @@ rex.bind(P .. "e", "pane.minimize_all_floating")
 rex.bind(P .. "b", "pane.copy_mode.enter")
 
 rex.bind(P .. "g", "lazygit_toggle")
+-- "pop out": the focused float into a tab of its own, or back.
+rex.bind(P .. "o", "lazygit_pop")
 
--- pi keeps the keys nvim's pi_sidebar used, so they work the same in any pane.
+-- pi keys work the same in any pane, nvim included.
 -- Rex takes them before the program does: <C-]> no longer reaches nvim, and
 -- alt+s no longer reaches fish's prepend-sudo.
 rex.bind("ctrl+]", "pi_toggle")

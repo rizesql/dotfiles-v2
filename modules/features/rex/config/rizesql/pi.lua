@@ -1,14 +1,12 @@
--- pi in a floating pane on the right edge, full height, replacing nvim's
--- lua/pi_sidebar.lua. Every pi session is its own floating pane, and a window
--- shows one at a time. Hiding a pi pane detaches it: it keeps running, but
--- unlike a minimized float it leaves no capsule over the content. It comes
--- back at the default size.
+-- pi in a floating pane on the right edge, full height. Every pi session is
+-- its own floating pane, and a window shows one at a time. Hiding a pi pane
+-- detaches it: it keeps running, but unlike a minimized float it leaves no
+-- capsule over the content. It comes back at the size it had when hidden.
 local SHELL = "com.superlogical.terminal.shell"
 local TERMINAL = "com.superlogical.terminal"
 -- pi panes are told apart from other panes by this label prefix.
 local PREFIX = "pi · "
--- the share of the window's width a new pi pane takes. Resizing a pane by
--- hand keeps its size until it closes.
+-- the share of the window's width a new pi pane takes.
 local WIDTH = 0.4
 local BOUNDS = { 1 - WIDTH, 0, WIDTH, 1 }
 -- the session picker, an fzf over `pi --resume`'s list. modules/features/pi/
@@ -23,6 +21,10 @@ local last_shown
 -- block id -> the pi session id the pane was started with. Lost on a config
 -- reload; session_of falls back to what pi reports to Rex.
 local started_with = {}
+-- block id -> the bounds a pi pane had when it was hidden. Detaching drops
+-- the floating layer and its bounds with it, so they're kept here. Lost on a
+-- config reload, and the pane comes back at BOUNDS.
+local hidden_bounds = {}
 
 math.randomseed(os.time() + math.floor(os.clock() * 1e6))
 
@@ -77,7 +79,7 @@ local function cwd_of(block_id)
 end
 
 -- what the window holding `block_id` has: its tiled panes, and its pi panes
--- as { block_id, layer_id, label, hidden }.
+-- as { block_id, layer_id, label, hidden, bounds }.
 local function scan(block_id)
 	local view = rex.session.view({})
 	for _, window in ipairs((view and view.windows) or {}) do
@@ -93,6 +95,7 @@ local function scan(block_id)
 						layer_id = layer.layer_id,
 						label = block.label,
 						hidden = layer.state == "minimized",
+						bounds = layer.bounds,
 					}
 				end
 			end
@@ -148,6 +151,7 @@ local function source_for(ctx, w)
 end
 
 local function hide(p)
+	hidden_bounds[p.block_id] = p.bounds
 	check(rex.session.detach_block({ block_id = p.block_id }))
 end
 
@@ -160,7 +164,7 @@ local function show(w, p)
 	if p.detached then
 		-- a detached block has to be placed before it can float.
 		check(rex.session.move_block({ block_id = p.block_id, anchor_block_id = w.tiled[1].block_id }))
-		check(rex.session.float_block({ block_id = p.block_id, bounds = BOUNDS }))
+		check(rex.session.float_block({ block_id = p.block_id, bounds = hidden_bounds[p.block_id] or BOUNDS }))
 		check(rex.session.focus_block({ block_id = p.block_id }))
 	else
 		-- a pi float minimized before hiding switched to detaching.

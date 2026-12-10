@@ -88,11 +88,11 @@ unreachable and `git gc` drops them.
 
 ## order
 
-1. delete nvim's pi sidebar and snacks lazygit (`modules/features/rex/TODO.md`).
+1. ~~delete nvim's pi sidebar and snacks lazygit~~ (done).
 2. snapshots + bash visibility. The rest builds on them.
 3. hunk picker.
 4. tell pi about rejections.
-5. turn chain, review capsule, rex pane size/tab toggle, in whatever order bites.
+5. turn chain, review capsule, rex tab/float toggle, in whatever order bites.
 
 ## later, maybe
 
