@@ -44,6 +44,19 @@
           exec node ${lib.escapeShellArg "${repoAgent}/scripts/list-sessions.mjs"} "$@"
         '';
       };
+
+      # what's pending in pi's review inbox, and accept/reject; see scripts/review.mjs.
+      piReview = pkgs.writeShellApplication {
+        name = "pi-review";
+        runtimeInputs = [
+          pkgs.nodejs
+          pkgs.git
+          pkgs.delta
+        ];
+        text = ''
+          exec node ${lib.escapeShellArg "${repoAgent}/scripts/review.mjs"} "$@"
+        '';
+      };
     in
     {
       environment.systemPackages = [
@@ -67,6 +80,17 @@
             pkgs.coreutils
           ];
           text = builtins.readFile ./config/agent/scripts/pick-session.sh;
+        })
+        piReview
+        # Rex's pi review picker; runs in a float, see scripts/review-pick.sh.
+        (pkgs.writeShellApplication {
+          name = "pi-review-pick";
+          runtimeInputs = [
+            piReview
+            pkgs.fzf
+            pkgs.git
+          ];
+          text = builtins.readFile ./config/agent/scripts/review-pick.sh;
         })
       ];
 

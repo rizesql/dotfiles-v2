@@ -21,6 +21,18 @@
  * `agent_end` snapshot's tree is kept in `<git dir>/pi-review/end-tree`; the next
  * `agent_start` diffs it against the worktree (see `foldUserEdits`).
  *
+ * pi works from what it remembers writing. so `before_agent_start` also tells it what
+ * changed in the repo since this session's last `agent_end`: rejected hunks, your
+ * edits, a branch switch. the message is `<stat> + <diff>`, or just the stat when the
+ * diff is over `USER_DIFF_MAX_LINES`. the last end tree for this is kept in memory, per
+ * session, so a fresh session or a `/reload` starts without one and says nothing on
+ * its first run; `end-tree` on disk is shared with other sessions in the repo.
+ *
+ * in Rex, `agent_end` also runs `rex do review_sync repo=<toplevel>` on pi's pane for
+ * each repo that got new baselines, which shows a `review · <n>` capsule in pi's
+ * window (modules/features/rex/config/rizesql/review.lua). Detached, so a slow or
+ * missing Rex never holds up pi.
+ *
  * a file deleted during the run goes to `<git dir>/pi-review/deleted` as
  * `<blob>\t<path>` instead of the index: nvim forgets index entries whose file is
  * gone (`M.pending`), and has no buffer to show a deletion in anyway. nothing reads
@@ -30,7 +42,8 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { execFile, execFileSync } from "node:child_process";
+import { Text } from "@earendil-works/pi-tui";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -103,7 +116,8 @@ const execFileAsync = promisify(execFile);
 
 async function gitAsync(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) {
   const { stdout } = await execFileAsync("git", args, { cwd, env, encoding: "utf8", maxBuffer: 64 << 20 });
-  return stdout.trim();
+  // trimEnd: `--stat` lines start with a space.
+  return stdout.trimEnd();
 }
 
 interface Snapshot {
@@ -262,19 +276,114 @@ async function foldUserEdits(now: Snapshot): Promise<number> {
   return indexInfo.length;
 }
 
+/** tell Rex's review_sync action about `toplevel`, when pi runs in a Rex terminal. */
+function syncRexCapsule(toplevel: string) {
+  const block = process.env.REX_BLOCK;
+  const bin = process.env.REX_BIN_DIR;
+  if (!block || !bin) return;
+  const rex = path.join(bin, "rex");
+  if (!fs.existsSync(rex)) return;
+  const child = spawn(rex, ["do", "-b", block, "review_sync", `repo=${toplevel}`], {
+    detached: true,
+    stdio: "ignore",
+  });
+  child.on("error", () => {});
+  child.unref();
+}
+
+/** past this many diff lines, pi gets only the `--stat` and re-reads what it needs. */
+const USER_DIFF_MAX_LINES = 300;
+const USER_CHANGES_TYPE = "pi-review-user-changes";
+
+interface UserChanges {
+  files: number;
+  /** false when the diff was over USER_DIFF_MAX_LINES and only the stat was sent */
+  full: boolean;
+}
+
+/** what changed between two trees, as the message pi gets, or undefined if nothing. */
+async function describeUserChanges(
+  toplevel: string,
+  from: string,
+  to: string,
+): Promise<{ content: string; details: UserChanges } | undefined> {
+  if (from === to) return undefined;
+  const opts = ["--no-color", "--no-ext-diff", "--find-renames"];
+  const stat = await gitAsync(toplevel, ["diff", ...opts, "--stat=100", from, to]);
+  if (stat === "") return undefined;
+  const files = (await gitAsync(toplevel, ["diff", ...opts, "--name-only", from, to])).split("\n").filter(Boolean).length;
+  const diff = await gitAsync(toplevel, ["diff", ...opts, from, to]);
+  const full = diff.split("\n").length <= USER_DIFF_MAX_LINES;
+  const content = [
+    "Since your last turn, the files below changed outside your tools: the user's edits, hunks the user rejected in",
+    "review, or a branch switch. The working tree is the source of truth. Don't redo a change that was reverted here",
+    "unless asked, and re-read a file before editing it.",
+    "",
+    "```",
+    stat,
+    "```",
+    ...(full
+      ? ["", "```diff", diff, "```"]
+      : ["", `The diff is over ${USER_DIFF_MAX_LINES} lines and was left out; read the files you need.`]),
+  ].join("\n");
+  return { content, details: { files, full } };
+}
+
 export default function piReview(pi: ExtensionAPI) {
-  // review dirs touched since the last agent_end
-  const touched = new Set<string>();
+  // review dir -> repo toplevel, for review dirs touched since the last agent_end
+  const touched = new Map<string, string>();
   // the cwd repo's worktree at agent_start, undefined outside a repo or on failure
   let start: Snapshot | undefined;
+  // this session's last agent_end snapshot, for the "since your last turn" message
+  let lastEnd: Snapshot | undefined;
+  // taken in before_agent_start and reused by agent_start, which follows right away.
+  // a run aborted in between never reaches agent_start, so it expires.
+  let early: { snap: Snapshot; at: number } | undefined;
+
+  // collapsed: one line, so it doesn't push the conversation around. expanded: what pi got.
+  pi.registerMessageRenderer<UserChanges>(USER_CHANGES_TYPE, (message, options, theme) => {
+    const d = message.details;
+    const n = d ? `${d.files} file${d.files === 1 ? "" : "s"}` : "files";
+    let text = theme.fg("dim", `told pi about your changes since its last turn: ${n}`);
+    if (d && !d.full) text += theme.fg("dim", " (stat only)");
+    if (options.expanded) {
+      text += "\n" + (typeof message.content === "string" ? message.content : "");
+    } else {
+      text += " " + options.keyHint("app.tools.expand", "to expand");
+    }
+    return new Text(text, options.outputPad, 0);
+  });
+
+  pi.on("before_agent_start", async (_event, ctx) => {
+    early = undefined;
+    let snap: Snapshot | undefined;
+    try {
+      snap = await snapshot(ctx.cwd);
+    } catch {
+      // agent_start retries the snapshot and reports the failure.
+      return;
+    }
+    if (!snap) return;
+    early = { snap, at: Date.now() };
+    if (!lastEnd || lastEnd.toplevel !== snap.toplevel) return;
+    try {
+      const changes = await describeUserChanges(snap.toplevel, lastEnd.tree, snap.tree);
+      if (!changes) return;
+      return { message: { customType: USER_CHANGES_TYPE, display: true, ...changes } };
+    } catch (err) {
+      ctx.ui.notify(`pi-review: couldn't tell pi about your changes: ${String(err)}`, "warning");
+    }
+  });
 
   pi.on("agent_start", async (_event, ctx) => {
     start = undefined;
     try {
-      start = await snapshot(ctx.cwd);
+      // before_agent_start doesn't fire for every run (retries, compaction).
+      start = early && Date.now() - early.at < 10_000 ? early.snap : await snapshot(ctx.cwd);
     } catch (err) {
       ctx.ui.notify(`pi-review: no start snapshot, bash changes won't show: ${String(err)}`, "warning");
     }
+    early = undefined;
     if (!start) return;
     try {
       await foldUserEdits(start);
@@ -289,7 +398,7 @@ export default function piReview(pi: ExtensionAPI) {
       const target = (event.input as { path?: unknown }).path;
       if (typeof target !== "string") return;
       const repo = recordBaseline(resolveToAbsolute(target, ctx.cwd));
-      if (repo) touched.add(repo.reviewDir);
+      if (repo) touched.set(repo.reviewDir, repo.toplevel);
     } catch (err) {
       ctx.ui.notify(`pi-review: no baseline recorded: ${String(err)}`, "warning");
     }
@@ -300,15 +409,18 @@ export default function piReview(pi: ExtensionAPI) {
       try {
         const end = await snapshot(start.toplevel);
         if (end && end.tree !== start.tree && (await recordChanges(start, end)) > 0) {
-          touched.add(start.reviewDir);
+          touched.set(start.reviewDir, start.toplevel);
         }
-        if (end) fs.writeFileSync(path.join(end.reviewDir, "end-tree"), end.tree + "\n");
+        if (end) {
+          fs.writeFileSync(path.join(end.reviewDir, "end-tree"), end.tree + "\n");
+          lastEnd = end;
+        }
       } catch (err) {
         ctx.ui.notify(`pi-review: bash changes not recorded: ${String(err)}`, "warning");
       }
       start = undefined;
     }
-    for (const dir of touched) {
+    for (const [dir, toplevel] of touched) {
       // the repo can be gone by now, e.g. a scratch repo deleted later in the same run
       if (!fs.existsSync(dir)) continue;
       try {
@@ -316,6 +428,7 @@ export default function piReview(pi: ExtensionAPI) {
       } catch (err) {
         ctx.ui.notify(`pi-review: ${String(err)}`, "warning");
       }
+      syncRexCapsule(toplevel);
     }
     touched.clear();
   });

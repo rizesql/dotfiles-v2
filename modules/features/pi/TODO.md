@@ -13,8 +13,6 @@ ones to `deleted` (`<blob>\t<path>`), renames are a delete plus a create. Edits 
 make between runs are folded into pending baselines with `git merge-file --ours`
 (`foldUserEdits`), unless they touch or sit next to one of pi's hunks. Left:
 
-- deleted files are recorded but nothing shows them. The picker should list them:
-  accept drops the line from `deleted`, reject restores the blob.
 - only the cwd's repo is snapshotted. Bash changes in another repo still skip review.
 - your own edits made while pi runs get attributed to pi and land in review.
 - `end-tree` is per repo, not per session: with two pi sessions in one repo, one
@@ -32,27 +30,24 @@ rejections: pi writes X, you reject it, and next turn pi still assumes X is on d
 after accepting matter less, since pi usually re-reads before editing, but this
 keeps it from undoing them.
 
-- `before_agent_start`: diff the last `agent_end` snapshot against the worktree and
-  inject it as a message ("since your last turn, the user changed: ...").
-- cap the size (a few hundred lines?) and send only `--stat` when it's over.
+Done: `before_agent_start` in `pi-review.ts` diffs this session's last `agent_end`
+snapshot against the worktree and injects it (`pi-review-user-changes`), stat only
+over 300 lines. Left:
+
+- the last end snapshot lives in memory, so the first run after a restart or
+  `/reload` says nothing. Persisting it with `pi.appendEntry` would fix that, at the
+  cost of a stale snapshot after a long gap (a whole branch switch as a diff).
+- only the cwd's repo, like the snapshots.
 
 ## hunk picker with bulk actions
 
-fzf in a rex floating pane, like `pi-pick`. It works outside nvim and opens nvim only
-to edit.
+Done: `ctrl+space d` in rex opens `pi-review-pick` (`config/agent/scripts/review-pick.sh`
+over `review.mjs`), with deleted files listed. `?` shows the keys. Left:
 
-- list pending files/hunks from `GIT_INDEX_FILE=<review index> git diff`, with delta
-  previews.
-- `enter`: `nvim -n +<line> <file>` (`-n` avoids the swap prompt when the file is
-  open elsewhere). Reload the list when nvim exits.
-- accept hunk: `git apply --cached --unidiff-zero` into the review index.
-- reject hunk: `git apply -R` on the worktree.
-- accept file: `update-index --force-remove` (what `forget()` does).
-- reject file: `checkout-index -f` from the review index, then forget it. Delete
-  the file if it's listed in `created`.
-- accept all / reject all. Confirm before reject all.
-- picker hunks can be grouped differently from nvim's (`groups()` in
-  `pi_review.lua`). Both read the same index, so the data stays consistent.
+- picker hunks are `git diff -U0` hunks, grouped differently from nvim's (`groups()`
+  in `pi_review.lua`): a deletion next to a change is two rows in the picker, one
+  header in nvim. Same index, so only the counts differ.
+- a binary file gets only file-level accept/reject.
 
 ## hunks belong to the latest turn that touched them
 
@@ -84,10 +79,10 @@ unreachable and `git gc` drops them.
 ## order
 
 1. ~~delete nvim's pi sidebar and snacks lazygit~~ (done).
-2. ~~snapshots + bash visibility~~ (done, minus showing deletions).
-3. hunk picker.
-4. tell pi about rejections.
-5. turn chain, review capsule, rex tab/float toggle, in whatever order bites.
+2. ~~snapshots + bash visibility~~ (done).
+3. ~~hunk picker~~ (done).
+4. ~~tell pi about rejections~~ (done).
+5. ~~review capsule~~, ~~rex tab/float toggle~~ (done). Turn chain left.
 
 ## later, maybe
 

@@ -1,37 +1,15 @@
 # TODO
 
-- `pi_open` from pi-pick runs through `rex do`, which has no client, so it
-  can't switch the app's tab (`rex.client.queue` needs Remote Control in
-  Rex.app's settings). Picking a session that's open in another tab focuses
-  it in the session but the view stays put. Turn on Remote Control, or have
-  pi-pick pass `-C`, if that bites.
-- the pi-review hunk picker would be another rex float. See
-  `modules/features/pi/TODO.md`.
-- review capsule: while a repo has pending hunks, keep the picker as a
-  minimized float, so its capsule sits in a corner, labelled e.g.
-  `review · 12 hunks`. Expanding it opens the picker, and it closes once
-  nothing is pending.
-  - trigger: push, not watch. At `agent_end`, pi-review.ts runs
-    `$REX_BIN_DIR/rex do <action> repo=<toplevel>`. `rex do` runs `rex.action`s
-    from init.lua, and pi runs inside a rex terminal (`REX_BLOCK` is set), so
-    the action acts on pi's own session. The config file can't watch:
-    `rex.on` there is a warning and never fires, and `rex.after`/`rex.every`
-    don't exist. Both only work in a long-running `rex do` script.
-  - the picker in the capsule keeps its own label current
-    (`rex.session.set_block_label`, or `rex do` from the picker) and closes
-    its pane once nothing is pending. Nothing else has to poll.
-  - placement: `session.set_layer_state` only takes `normal`/`minimized`, no
-    position, so Rex places the capsule. Unknown whether a minimized layer's
+- review capsule: done in `config/rizesql/review.lua` (`review_sync`, pushed from
+  pi-review.ts at `agent_end`). Left:
+  - the capsule only updates when pi finishes a run or the picker acts. Edits
+    you make to pending files in nvim change the count without a relabel, until
+    the next of either. Opening the capsule reloads the list, so only the label
+    lags.
+  - placement: Rex places minimized layers. Unknown whether a minimized layer's
     `bounds` (set with `session.resize_layer`) moves it.
-  - scope: one inbox per repo (`<git dir>/pi-review/`). `~/.dotfiles` never
-    shows a work repo's hunks. Worktrees get their own inboxes.
-    - session: free with the push trigger, since pi's `rex do` already
-      targets its session.
-    - tab: also cheap. Put the capsule in the window pi's float is in.
-    - focused pane: rex has no focus-changed event. Maybe
-      `session_view_changed` fires on focus changes (`focused_block_id` is
-      in the view), but that's unchecked, and it needs a long-running
-      `rex do` script. Dropped unless the other two fall short.
+  - a capsule per window pi ran in. Two pi sessions in one repo, in different
+    tabs, give each tab its own capsule for the same inbox. Both stay in sync.
 
 ## split between rex and nvim
 
