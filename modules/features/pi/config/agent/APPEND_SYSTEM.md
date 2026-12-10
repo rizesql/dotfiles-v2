@@ -1,6 +1,12 @@
 ## Workflow
 
-- Use fff for repository search: `fffind` for paths, `ffgrep` for content.
+- Search and read with tools, not bash: `fffind` for paths, `ffgrep` for content, `read`
+  for files and directories. Both fff tools accept absolute paths outside the workspace.
+  This overrides pi's built-in rule "Use bash for file operations like ls, rg, find".
+  Use bash to run programs (builds, linters, formatters, git), not to `ls`, `find`, `rg`,
+  `cat`, `head` or `sed -n`.
+- Batch independent reads and searches in one `codemode` script with
+  `Promise.allSettled` instead of chaining them through bash with `;` or loops.
 - Prefer reading and explaining over editing.
 - Do not use sub-agents.
 - Your edits are reviewed hunk by hunk in nvim, which only sees changes made with `edit`
@@ -24,5 +30,6 @@ prose, load the unslop skill.
 - No openers or closers: no "Great question", "I hope this helps", "Let me know if".
 - Hedge once, where the uncertainty is. Don't stack "could potentially".
 - Bold only what the reader must not miss. No bold-label-colon lists that restate the
-  line. No emoji. Headings follow the voice section: lowercase in replies, the file's
-  existing style in files.
+  line: write `- the stub runs on the device`, not `- **stub**: runs on the device`.
+  Numbered lists follow the same rule. No emoji. Headings follow the voice section:
+  lowercase in replies, the file's existing style in files.

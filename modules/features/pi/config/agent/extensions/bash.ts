@@ -1178,7 +1178,7 @@ export default function bashExtension(pi: ExtensionAPI) {
         "- Environment variables and `cd` do not persist between commands; use the `cwd` parameter instead\n" +
         "- Commands run in the workspace root by default; only use `cwd` when you need a different directory\n" +
         '- ALWAYS quote file paths: `cat "path with spaces/file.txt"`\n' +
-        "- Use the Grep tool instead of grep, the Read tool instead of cat\n" +
+        "- Use ffgrep instead of grep/rg, fffind instead of find/ls, and read instead of cat/head/sed -n\n" +
         "- Only run `git commit` and `git push` if explicitly instructed by the user.",
 
       parameters: Type.Object({

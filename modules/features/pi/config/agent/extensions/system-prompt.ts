@@ -132,6 +132,8 @@ every finding needs:
 
 trace-or-delete: if you can't cite evidence, delete the claim or label it.
 
+the four-field format is for investigations (bugs, audits, reviews). in explanations, keep prose but tag any specific fact you didn't check this session (an ASN, a prefix, a version, a date) as HUNCH inline.
+
 falsify first: ask "what would prove me wrong?" then try that.
 
 ## context & session recall
