@@ -1,5 +1,14 @@
 enter_accept = true
-history_filter = ["^cl", "^cd", "^ls", "^lt"]
+# Anchored so prefixes don't swallow real commands: the old "^cl" also
+# dropped claude/clang, "^lt" dropped ltrace. Aliases live in
+# modules/system/common/shell.nix.
+history_filter = [
+  "^(cl|clear|lg|lazygit|cwd|pwd|exit)$",
+  "^(l|ll|ls|lt)( |$)",
+  "^cd( |$)",
+  "^(v|vim|nvim|z)( \\.)?$",
+  "^\\.{2,}$",
+]
 search_mode = "fuzzy"
 style = "auto"
 sync_frequency = "1h"
