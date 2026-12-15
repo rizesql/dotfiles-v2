@@ -77,8 +77,10 @@ _review_all() {
   "$PI_REVIEW" "$1" && _review_sync
 }
 
+# rex-edit (modules/features/rex/rex-edit.sh) opens it in the session's nvim and hides
+# this picker until that nvim tab closes. Outside Rex it runs nvim here.
 _review_open() {
-  case $1 in F) nvim -n "+$3" -- "$2" ;; esac
+  case $1 in F) rex-edit "+$3" -- "$2" ;; esac
 }
 
 _review_reject_all() {

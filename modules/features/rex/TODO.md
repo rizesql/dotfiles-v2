@@ -17,14 +17,18 @@ Rule of thumb: rex owns processes and layout, nvim owns buffers. A feature
 that runs a separate program in a terminal goes to rex. A feature whose
 result is a buffer stays in nvim.
 
-- done: nvim's pi sidebar and snacks lazygit are gone. Opening a file from
-  the rex lazygit float starts a nested nvim in that pane.
+- done: nvim's pi sidebar, snacks lazygit and the `<leader>gp` pi hunk
+  picker are gone.
+- done: popups edit in the session's nvim. lazygit's `os.edit*` and the hunk
+  picker's `enter` run `rex-edit`, which hides the popup and opens the file in
+  a new tab of a running nvim (`config/rizesql/editor.lua`,
+  `nvim/lua/rex_editor.lua`). Closing that tab brings the popup back. Left:
+  - commit messages and rebase todos still open nested: git waits for the
+    editor to exit, so they can't be handed off.
+  - nvims started before `rex_editor.lua` have no socket and are skipped
+    until restarted.
+  - an nvim nested inside another's pane takes over the pane's socket and
+    doesn't hand it back.
 - keep in nvim: oil (edits the filesystem as a buffer), fff and the snacks
   pickers, mini.diff and pi_review inline hunks, smart-splits (bridges both
   sides), nvim tabs (buffer layouts, not process layouts), mini.sessions.
-- only if the nested nvim gets annoying: a rex action that finds the nvim
-  pane in the current tab (as `config/rizesql/smart_splits.lua` does), sends
-  it `:e +<line> <file>`, and focuses it. Fall back to a new nvim pane.
-  Lazygit's `os.edit` and the hunk picker's `enter` would both use it.
-  Rex can send text: `rex send` on the CLI, `rex.block(id):write{ data = ... }`
-  in Lua.

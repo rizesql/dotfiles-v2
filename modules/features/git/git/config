@@ -7,7 +7,7 @@
     autoSetupRemote = true
 
 [core]
-    editor = code --wait
+    editor = nvim
     excludesfile = ~/.gitignore
     pager = delta
 

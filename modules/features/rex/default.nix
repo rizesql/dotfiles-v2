@@ -1,11 +1,20 @@
 {
   flake.modules.rex =
-    { config, lib, ... }:
+    { config, lib, pkgs, ... }:
     let
       repoConfig = "${config.dotfiles.checkout}/modules/features/rex/config";
     in
     {
       homebrew.casks = lib.optionals config.isDarwin [ "rex-app" ];
+
+      # popups (lazygit, pi-review-pick) edit through this; see config/rizesql/editor.lua.
+      # nvim comes from PATH, like the panes it falls back to.
+      environment.systemPackages = [
+        (pkgs.writeShellApplication {
+          name = "rex-edit";
+          text = builtins.readFile ./rex-edit.sh;
+        })
+      ];
 
       # app settings live in the defaults domain, not init.lua. key names come
       # from `strings` on the app binary, so a Rex update can rename them; Rex

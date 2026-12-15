@@ -1,11 +1,18 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jesseduffield/lazygit/master/schema/config.json
 promptToReturnFromSubprocess: false
 notARepository: quit
 
 git:
   parseEmoji: true
+  overrideGpg: true
   diffRenderers:
-    - colorArg: always
-      command: delta --paging=never
+    - name: delta
+      command: >-
+        delta --paging=never --side-by-side=160
+        --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+    - type: rawGit
+      name: words
+      args: [--color-words]
 
 gui:
   commitHashLength: 0
@@ -14,7 +21,15 @@ gui:
   scrollHeight: 10
   mainPanelSplitMode: vertical
   showDivergenceFromBaseBranch: arrowAndNumber
+  filterMode: fuzzy
+  expandFocusedSidePanel: true
 
 os:
-  editPreset: nvim-remote
-  openLink: 'open -n "$(echo {{link}} | sed ''s/%3E/>/g'' | sed ''s/%2F/\//g'' | sed s/%27/\''/g )"'
+  # rex-edit opens files in the session's nvim and hides this float until
+  # that nvim tab closes (modules/features/rex/config/rizesql/editor.lua).
+  # editAtLineAndWait blocks until the edit is done, so it stays nested.
+  edit: rex-edit -- {{filename}}
+  editAtLine: rex-edit +{{line}} -- {{filename}}
+  editAtLineAndWait: nvim +{{line}} -- {{filename}}
+  openDirInEditor: rex-edit -- {{dir}}
+  editInTerminal: false
